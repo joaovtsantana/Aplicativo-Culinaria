@@ -1,0 +1,129 @@
+import 'package:flutter/material.dart';
+
+import '../../../../repositories/recipe_repository.dart';
+import '../../../../services/spoonacular_service.dart';
+import '../../../../models/recipe.dart';
+import '../widgets/recipe_card.dart';
+
+class HomePage extends StatefulWidget {
+  HomePage({super.key, RecipeRepository? recipeRepository})
+    : recipeRepository =
+          recipeRepository ??
+          SpoonacularRecipeRepository(service: SpoonacularService());
+
+  final RecipeRepository recipeRepository;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final _searchController = TextEditingController();
+  var _recipes = const <Recipe>[];
+  var _isLoading = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    final query = _searchController.text.trim();
+    if (query.isEmpty) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final recipes = await widget.recipeRepository.search(query);
+      if (!mounted) return;
+      setState(() => _recipes = recipes);
+    } on SpoonacularException catch (error) {
+      if (!mounted) return;
+      setState(() => _errorMessage = error.message);
+    } catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _errorMessage = 'Não foi possível realizar a busca: $error',
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Buscar receitas')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: [
+          Text(
+            'Encontre uma receita',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 8),
+          const Text('Digite um prato ou ingrediente para começar.'),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _search(),
+            decoration: InputDecoration(
+              hintText: 'Ex.: lasanha, frango, chocolate',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                onPressed: _isLoading ? null : _search,
+                icon: const Icon(Icons.arrow_forward),
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          if (_isLoading)
+            const Center(child: CircularProgressIndicator())
+          else if (_errorMessage != null)
+            _MessageCard(message: _errorMessage!, icon: Icons.error_outline)
+          else if (_recipes.isEmpty)
+            const _MessageCard(
+              message: 'Sua busca aparecerá aqui.',
+              icon: Icons.restaurant_menu,
+            )
+          else
+            ..._recipes.map(
+              (recipe) => Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: RecipeCard(recipe: recipe),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MessageCard extends StatelessWidget {
+  const _MessageCard({required this.message, required this.icon});
+
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            Icon(icon, size: 44),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+}
