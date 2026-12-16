@@ -21,6 +21,7 @@ class _HomePageState extends State<HomePage> {
   final _searchController = TextEditingController();
   var _recipes = const <Recipe>[];
   var _isLoading = false;
+  var _hasSearched = false;
   String? _errorMessage;
 
   @override
@@ -41,14 +42,24 @@ class _HomePageState extends State<HomePage> {
     try {
       final recipes = await widget.recipeRepository.search(query);
       if (!mounted) return;
-      setState(() => _recipes = recipes);
+      setState(() {
+        _recipes = recipes;
+        _hasSearched = true;
+      });
     } on SpoonacularException catch (error) {
       if (!mounted) return;
       setState(() => _errorMessage = error.message);
     } catch (error) {
       if (!mounted) return;
+      final errorText = error.toString();
+      final isNetworkError =
+          errorText.contains('SocketException') ||
+          errorText.contains('Failed host lookup') ||
+          errorText.contains('Network is unreachable');
       setState(
-        () => _errorMessage = 'Não foi possível realizar a busca: $error',
+        () => _errorMessage = isNetworkError
+            ? 'Sem conexão com a Spoonacular. Verifique a internet do dispositivo ou emulador.'
+            : 'Não foi possível realizar a busca: $errorText',
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -87,6 +98,11 @@ class _HomePageState extends State<HomePage> {
             const Center(child: CircularProgressIndicator())
           else if (_errorMessage != null)
             _MessageCard(message: _errorMessage!, icon: Icons.error_outline)
+          else if (_recipes.isEmpty && _hasSearched)
+            const _MessageCard(
+              message: 'Busca não encontrada.',
+              icon: Icons.search_off,
+            )
           else if (_recipes.isEmpty)
             const _MessageCard(
               message: 'Sua busca aparecerá aqui.',
