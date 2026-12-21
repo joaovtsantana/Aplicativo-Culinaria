@@ -3,15 +3,17 @@ import 'package:flutter/material.dart';
 import '../../../../repositories/recipe_repository.dart';
 import '../../../../services/spoonacular_service.dart';
 import '../../../../models/recipe.dart';
+import '../../../../models/app_user.dart';
 import '../widgets/recipe_card.dart';
 
 class HomePage extends StatefulWidget {
-  HomePage({super.key, RecipeRepository? recipeRepository})
+  HomePage({super.key, this.user, RecipeRepository? recipeRepository})
     : recipeRepository =
           recipeRepository ??
           SpoonacularRecipeRepository(service: SpoonacularService());
 
   final RecipeRepository recipeRepository;
+  final AppUser? user;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -58,8 +60,8 @@ class _HomePageState extends State<HomePage> {
           errorText.contains('Network is unreachable');
       setState(
         () => _errorMessage = isNetworkError
-            ? 'Sem conexão com a Spoonacular. Verifique a internet do dispositivo ou emulador.'
-            : 'Não foi possível realizar a busca: $errorText',
+            ? 'No connection to Spoonacular. Check the internet connection on your device or emulator.'
+            : 'Unable to complete the search: $errorText',
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -69,23 +71,23 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Buscar receitas')),
+      appBar: AppBar(title: const Text('Search recipes')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
           Text(
-            'Encontre uma receita',
+            'Find a recipe',
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 8),
-          const Text('Digite um prato ou ingrediente para começar.'),
+          const Text('Enter a dish or ingredient to get started.'),
           const SizedBox(height: 20),
           TextField(
             controller: _searchController,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _search(),
             decoration: InputDecoration(
-              hintText: 'Ex.: lasanha, frango, chocolate',
+              hintText: 'E.g. pasta, chicken, chocolate',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
                 onPressed: _isLoading ? null : _search,
@@ -100,12 +102,12 @@ class _HomePageState extends State<HomePage> {
             _MessageCard(message: _errorMessage!, icon: Icons.error_outline)
           else if (_recipes.isEmpty && _hasSearched)
             const _MessageCard(
-              message: 'Busca não encontrada.',
+              message: 'No recipes found.',
               icon: Icons.search_off,
             )
           else if (_recipes.isEmpty)
             const _MessageCard(
-              message: 'Sua busca aparecerá aqui.',
+              message: 'Your search results will appear here.',
               icon: Icons.restaurant_menu,
             )
           else

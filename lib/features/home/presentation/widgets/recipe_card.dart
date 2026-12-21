@@ -43,7 +43,7 @@ class RecipeCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 const SizedBox(height: 4),
-                const Text('Resultado da Spoonacular'),
+                const Text('Spoonacular result'),
               ],
             ),
           ),

@@ -8,7 +8,7 @@ class Recipe {
   factory Recipe.fromSpoonacularJson(Map<String, dynamic> json) {
     return Recipe(
       id: (json['id'] as num).toInt(),
-      title: json['title'] as String? ?? 'Receita sem título',
+      title: json['title'] as String? ?? 'Untitled recipe',
       imageUrl: json['image'] as String? ?? '',
     );
   }

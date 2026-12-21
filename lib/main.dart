@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'core/theme/app_theme.dart';
-import 'features/home/presentation/pages/home_page.dart';
+import 'database/local_database.dart';
+import 'features/auth/presentation/pages/auth_page.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await LocalDatabase.instance.database;
   runApp(const RecipeApp());
 }
 
@@ -14,9 +17,9 @@ class RecipeApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Sabor de Casa',
+      title: 'Recipe Finder',
       theme: AppTheme.light(),
-      home: HomePage(),
+      home: const AuthPage(),
     );
   }
 }

@@ -3,20 +3,24 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../core/config/app_config.dart';
 import '../models/recipe.dart';
 
 class SpoonacularService {
   SpoonacularService({http.Client? client}) : _client = client ?? http.Client();
 
-  static const _apiKey = String.fromEnvironment('SPOONACULAR_API_KEY');
+  static const _buildApiKey = String.fromEnvironment('SPOONACULAR_API_KEY');
   static const _baseUrl = 'https://api.spoonacular.com/recipes/complexSearch';
 
   final http.Client _client;
 
+  String get _apiKey =>
+      _buildApiKey.isNotEmpty ? _buildApiKey : AppConfig.spoonacularApiKey;
+
   Future<List<Recipe>> searchRecipes(String query) async {
-    if (_apiKey.isEmpty) {
+    if (_apiKey.isEmpty || _apiKey == 'PASTE_YOUR_SPOONACULAR_API_KEY_HERE') {
       throw const SpoonacularException(
-        'Configure a chave SPOONACULAR_API_KEY para fazer buscas.',
+        'Configure the SPOONACULAR_API_KEY to search for recipes.',
       );
     }
 
@@ -37,19 +41,19 @@ class SpoonacularService {
         'A Spoonacular demorou para responder. Tente novamente.',
       );
     } on http.ClientException catch (error) {
-      throw SpoonacularException('Erro de conexão com a Spoonacular: $error');
+      throw SpoonacularException('Connection error with Spoonacular: $error');
     }
 
     final decodedBody = jsonDecode(response.body);
     if (decodedBody is! Map<String, dynamic>) {
-      throw const SpoonacularException('A API retornou uma resposta inválida.');
+      throw const SpoonacularException('The API returned an invalid response.');
     }
     final body = decodedBody;
 
     if (response.statusCode != 200) {
       final message =
           body['message'] as String? ??
-          'A Spoonacular retornou o código ${response.statusCode}.';
+          'Spoonacular returned status code ${response.statusCode}.';
       throw SpoonacularException(message);
     }
 
