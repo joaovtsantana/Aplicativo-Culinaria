@@ -19,8 +19,31 @@ class _AuthPageState extends State<AuthPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   var _isRegistering = false;
-  var _isLoading = false;
+  var _isLoading = true;
+  var _rememberMe = true;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreRememberedSession();
+  }
+
+  Future<void> _restoreRememberedSession() async {
+    try {
+      final user = await widget.authRepository.getRememberedUser();
+      if (!mounted) return;
+      if (user != null) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => HomePage(user: user)),
+        );
+        return;
+      }
+    } catch (_) {
+      // Show the regular login form if the cached session is unavailable.
+    }
+    if (mounted) setState(() => _isLoading = false);
+  }
 
   @override
   void dispose() {
@@ -44,11 +67,13 @@ class _AuthPageState extends State<AuthPage> {
           name: _nameController.text,
           email: _emailController.text,
           password: _passwordController.text,
+          rememberMe: _rememberMe,
         );
       } else {
         user = await widget.authRepository.login(
           email: _emailController.text,
           password: _passwordController.text,
+          rememberMe: _rememberMe,
         );
       }
       if (!mounted) return;
@@ -115,6 +140,18 @@ class _AuthPageState extends State<AuthPage> {
                           ? 'Use at least 6 characters.'
                           : null,
                     ),
+                    if (!_isRegistering)
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _rememberMe,
+                        onChanged: _isLoading
+                            ? null
+                            : (value) => setState(
+                                  () => _rememberMe = value ?? false,
+                                ),
+                        title: const Text('Remember my access'),
+                        controlAffinity: ListTileControlAffinity.leading,
+                      ),
                     const SizedBox(height: 20),
                     if (_errorMessage != null)
                       Text(

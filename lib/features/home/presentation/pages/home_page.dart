@@ -4,6 +4,7 @@ import '../../../../repositories/recipe_repository.dart';
 import '../../../../services/spoonacular_service.dart';
 import '../../../../models/recipe.dart';
 import '../../../../models/app_user.dart';
+import '../../../profile/presentation/pages/profile_page.dart';
 import '../widgets/recipe_card.dart';
 
 class HomePage extends StatefulWidget {
@@ -71,7 +72,23 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Search recipes')),
+      appBar: AppBar(
+        title: const Text('Search recipes'),
+        actions: [
+          IconButton(
+            tooltip: 'My profile',
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProfilePage(user: widget.user),
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [

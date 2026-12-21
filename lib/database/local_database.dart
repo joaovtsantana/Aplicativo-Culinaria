@@ -22,7 +22,7 @@ class LocalDatabase {
     final databasePath = path.join(databasesPath, 'recipe_project.db');
     _database = await openDatabase(
       databasePath,
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE users (
@@ -33,6 +33,28 @@ class LocalDatabase {
             created_at TEXT NOT NULL
           )
         ''');
+        await db.execute('''
+          CREATE TABLE auth_session (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            user_id INTEGER NOT NULL,
+            email TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users (id)
+          )
+        ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('''
+            CREATE TABLE auth_session (
+              id INTEGER PRIMARY KEY CHECK (id = 1),
+              user_id INTEGER NOT NULL,
+              email TEXT NOT NULL,
+              password_hash TEXT NOT NULL,
+              FOREIGN KEY (user_id) REFERENCES users (id)
+            )
+          ''');
+        }
       },
     );
     return _database!;
