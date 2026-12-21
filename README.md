@@ -1,17 +1,183 @@
-# recipe_project
+# Recipe Project
 
-A new Flutter project.
+Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas favoritas e gerenciar o perfil do usuário.
 
-## Getting Started
+## Funcionalidades
 
-This project is a starting point for a Flutter application.
+### Autenticação local
 
-A few resources to get you started if this is your first Flutter project:
+- Criação de conta com nome, e-mail e senha.
+- Validação do nome, do formato do e-mail e de senha com pelo menos 6 caracteres.
+- Login com e-mail e senha.
+- E-mails normalizados para letras minúsculas e sem espaços nas extremidades.
+- Mensagens para credenciais inválidas e e-mail já cadastrado.
+- Senhas armazenadas como hash SHA-256 no SQLite, nunca em texto puro.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+### Cache de acesso
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- Opção **Remember my access** no login.
+- Quando habilitada, a sessão é salva localmente.
+- O aplicativo tenta restaurar automaticamente a sessão ao abrir.
+- O cache guarda o e-mail e o hash da senha para validar a sessão; a senha original não é salva.
+- O botão **Sign out** no perfil remove a sessão lembrada e retorna à tela de login.
+- Se a senha for alterada, o hash da sessão é atualizado automaticamente.
+
+### Busca de receitas
+
+- Campo de busca por prato ou ingrediente.
+- Busca acionada pelo botão de seta, pelo teclado ou pelo botão de envio do teclado.
+- Integração com a API Spoonacular usando o endpoint `complexSearch`.
+- Retorno de até 20 resultados por busca.
+- Exibição de título e imagem da receita.
+- Estado de carregamento, resultado vazio e mensagens de erro de API ou conexão.
+- Fallback visual com ícone de restaurante quando a receita não possui imagem ou a imagem falha.
+
+### Receitas salvas
+
+- Ícone de marcador em cada card para salvar ou remover uma receita.
+- Receitas salvas persistem no banco local mesmo depois de fechar o aplicativo.
+- Os favoritos são vinculados ao usuário atual.
+- Ícone **Saved recipes** no topo da tela inicial.
+- Tela com a lista de receitas salvas, ordenadas da mais recente para a mais antiga.
+- Remoção de uma receita diretamente pelo mesmo botão de marcador.
+- Estado vazio quando ainda não existem receitas salvas.
+
+### Perfil
+
+- Ícone de perfil no topo da tela inicial.
+- Exibição do nome e do e-mail do usuário.
+- Troca de senha pelo perfil.
+- A troca exige a senha atual, uma nova senha com pelo menos 6 caracteres e confirmação da nova senha.
+- Mensagens de sucesso e erro durante a troca de senha.
+- Opção para sair da conta e limpar o cache de acesso.
+
+## Fluxo principal
+
+1. O aplicativo inicializa o banco SQLite.
+2. A tela de autenticação verifica se existe uma sessão lembrada.
+3. Se houver uma sessão válida, o usuário é encaminhado diretamente para a busca.
+4. Caso contrário, o usuário pode entrar ou criar uma conta.
+5. Na tela inicial, o usuário pesquisa receitas pela Spoonacular.
+6. Cada resultado pode ser salvo como favorito.
+7. Os favoritos podem ser acessados pelo ícone de marcador no topo.
+8. O perfil permite alterar a senha ou sair da conta.
+
+## Estrutura do projeto
+
+```text
+lib/
+├── core/
+│   ├── config/app_config.dart       # Configuração da Spoonacular
+│   └── theme/app_theme.dart         # Tema visual do aplicativo
+├── database/
+│   └── local_database.dart           # SQLite e migrações do banco
+├── features/
+│   ├── auth/presentation/pages/
+│   │   └── auth_page.dart            # Login, cadastro e restauração de sessão
+│   ├── home/presentation/
+│   │   ├── pages/home_page.dart      # Busca de receitas
+│   │   ├── pages/saved_recipes_page.dart
+│   │   └── widgets/recipe_card.dart  # Card com ação de salvar
+│   └── profile/presentation/pages/
+│       └── profile_page.dart         # Perfil, troca de senha e saída
+├── models/
+│   ├── app_user.dart                 # Modelo de usuário
+│   ├── ingredient.dart               # Modelo de ingrediente
+│   └── recipe.dart                   # Modelo de receita
+├── repositories/
+│   ├── auth_repository.dart          # Cadastro, login e senha
+│   ├── recipe_repository.dart        # Abstração da busca
+│   └── saved_recipe_repository.dart  # CRUD das receitas salvas
+├── services/
+│   └── spoonacular_service.dart      # Cliente HTTP da Spoonacular
+└── main.dart                         # Inicialização do aplicativo
+```
+
+## Banco de dados local
+
+O banco é criado em `recipe_project.db` usando `sqflite`. A versão atual é a **3**.
+
+### Tabela `users`
+
+| Campo | Descrição |
+| --- | --- |
+| `id` | Identificador do usuário |
+| `name` | Nome exibido no perfil |
+| `email` | E-mail único e normalizado |
+| `password_hash` | Hash SHA-256 da senha |
+| `created_at` | Data de criação da conta |
+
+### Tabela `auth_session`
+
+Armazena uma única sessão lembrada localmente. Contém o ID do usuário, e-mail e hash da senha para validar a sessão na próxima abertura.
+
+### Tabela `saved_recipes`
+
+| Campo | Descrição |
+| --- | --- |
+| `user_id` | Usuário proprietário do favorito |
+| `recipe_id` | ID da receita na Spoonacular |
+| `title` | Título salvo para funcionar offline |
+| `image_url` | URL da imagem salva |
+| `saved_at` | Data e hora em que foi salva |
+
+`user_id` e `recipe_id` formam a chave primária, impedindo duplicação da mesma receita para o mesmo usuário.
+
+## Configuração da Spoonacular
+
+O serviço busca a chave nesta ordem:
+
+1. Variável de compilação `SPOONACULAR_API_KEY`.
+2. Valor definido em `lib/core/config/app_config.dart`.
+
+Para executar sem deixar a chave no código-fonte, use:
+
+```bash
+flutter run --dart-define=SPOONACULAR_API_KEY=SUA_CHAVE
+```
+
+Não publique chaves reais em repositórios. A API é usada pelo serviço `SpoonacularService`, que trata timeout, erro de conexão, resposta inválida e erros HTTP.
+
+## Como executar
+
+Pré-requisitos:
+
+- Flutter instalado e configurado.
+- Um dispositivo, emulador ou navegador compatível.
+- Uma chave da API Spoonacular para realizar buscas.
+
+Comandos:
+
+```bash
+flutter pub get
+flutter run --dart-define=SPOONACULAR_API_KEY=SUA_CHAVE
+```
+
+Para verificar o projeto:
+
+```bash
+flutter analyze
+flutter test
+```
+
+## Dependências principais
+
+- `http`: comunicação com a Spoonacular.
+- `crypto`: geração do hash das senhas.
+- `sqflite`: banco SQLite em dispositivos móveis.
+- `sqflite_common_ffi`: suporte SQLite em desktop.
+- `path`: construção do caminho do banco.
+- `material_ui` e Material 3: componentes e estilo da interface.
+
+## Limitações atuais
+
+- Os dados são locais ao dispositivo; não existe backend ou sincronização entre dispositivos.
+- As receitas salvas armazenam os dados básicos retornados pela busca, não o passo a passo completo da receita.
+- Não há recuperação de senha por e-mail.
+- A sessão lembrada é local e pode ser removida pelo botão **Sign out**.
+- A busca depende de internet e de uma chave válida da Spoonacular.
+- A autenticação usa SHA-256 local para o protótipo. Em produção, recomenda-se um backend com gerenciamento de identidade, hash adaptativo e armazenamento seguro de credenciais.
+
+## Testes
+
+O projeto possui um teste inicial em `test/widget_test.dart` que verifica a inicialização do widget principal `RecipeApp`.

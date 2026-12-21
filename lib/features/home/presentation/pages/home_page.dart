@@ -5,6 +5,7 @@ import '../../../../services/spoonacular_service.dart';
 import '../../../../models/recipe.dart';
 import '../../../../models/app_user.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
+import 'saved_recipes_page.dart';
 import '../widgets/recipe_card.dart';
 
 class HomePage extends StatefulWidget {
@@ -76,6 +77,19 @@ class _HomePageState extends State<HomePage> {
         title: const Text('Search recipes'),
         actions: [
           IconButton(
+            tooltip: 'Saved recipes',
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: widget.user == null
+                ? null
+                : () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => SavedRecipesPage(user: widget.user!),
+                      ),
+                    );
+                  },
+          ),
+          IconButton(
             tooltip: 'My profile',
             icon: const Icon(Icons.account_circle_outlined),
             onPressed: () {
@@ -131,7 +145,7 @@ class _HomePageState extends State<HomePage> {
             ..._recipes.map(
               (recipe) => Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: RecipeCard(recipe: recipe),
+                child: RecipeCard(recipe: recipe, userId: widget.user?.id),
               ),
             ),
         ],
