@@ -5,6 +5,8 @@ import '../../../../services/spoonacular_service.dart';
 import '../../../../models/recipe.dart';
 import '../../../../models/app_user.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
+import 'create_recipe_page.dart';
+import 'my_recipes_page.dart';
 import 'saved_recipes_page.dart';
 import '../widgets/recipe_card.dart';
 
@@ -90,6 +92,19 @@ class _HomePageState extends State<HomePage> {
                   },
           ),
           IconButton(
+            tooltip: 'My recipes',
+            icon: const Icon(Icons.menu_book_outlined),
+            onPressed: widget.user == null
+                ? null
+                : () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => MyRecipesPage(user: widget.user!),
+                      ),
+                    );
+                  },
+          ),
+          IconButton(
             tooltip: 'My profile',
             icon: const Icon(Icons.account_circle_outlined),
             onPressed: () {
@@ -113,6 +128,19 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 8),
           const Text('Enter a dish or ingredient to get started.'),
           const SizedBox(height: 20),
+          if (widget.user != null)
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => CreateRecipePage(user: widget.user!),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Create your own recipe'),
+            ),
+          if (widget.user != null) const SizedBox(height: 20),
           TextField(
             controller: _searchController,
             textInputAction: TextInputAction.search,

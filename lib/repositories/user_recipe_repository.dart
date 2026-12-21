@@ -1,0 +1,59 @@
+import '../database/local_database.dart';
+import '../models/user_recipe.dart';
+
+class UserRecipeRepository {
+  const UserRecipeRepository();
+
+  Future<UserRecipe> create({
+    required int userId,
+    required String title,
+    required String ingredients,
+    required String instructions,
+  }) async {
+    final db = await LocalDatabase.instance.database;
+    final id = await db.insert('user_recipes', {
+      'user_id': userId,
+      'title': title.trim(),
+      'ingredients': ingredients.trim(),
+      'instructions': instructions.trim(),
+      'created_at': DateTime.now().toIso8601String(),
+    });
+    return UserRecipe(
+      id: id,
+      title: title.trim(),
+      ingredients: ingredients.trim(),
+      instructions: instructions.trim(),
+      createdAt: DateTime.now(),
+    );
+  }
+
+  Future<List<UserRecipe>> getAll({required int userId}) async {
+    final db = await LocalDatabase.instance.database;
+    final rows = await db.query(
+      'user_recipes',
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      orderBy: 'created_at DESC',
+    );
+    return rows
+        .map(
+          (row) => UserRecipe(
+            id: row['id'] as int,
+            title: row['title'] as String,
+            ingredients: row['ingredients'] as String,
+            instructions: row['instructions'] as String,
+            createdAt: DateTime.parse(row['created_at'] as String),
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> delete({required int userId, required int recipeId}) async {
+    final db = await LocalDatabase.instance.database;
+    await db.delete(
+      'user_recipes',
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [recipeId, userId],
+    );
+  }
+}

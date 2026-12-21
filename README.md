@@ -42,6 +42,16 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 - Remoção de uma receita diretamente pelo mesmo botão de marcador.
 - Estado vazio quando ainda não existem receitas salvas.
 
+### Receitas próprias
+
+- Botão **Create your own recipe** na tela inicial.
+- Cadastro de nome, ingredientes e modo de preparo.
+- Validação dos três campos antes de salvar.
+- Tela **My recipes** para consultar as receitas criadas pelo usuário.
+- Expansão de cada receita para visualizar ingredientes e modo de preparo.
+- Exclusão de receitas próprias.
+- Dados persistidos localmente e vinculados ao usuário atual.
+
 ### Perfil
 
 - Ícone de perfil no topo da tela inicial.
@@ -60,7 +70,8 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 5. Na tela inicial, o usuário pesquisa receitas pela Spoonacular.
 6. Cada resultado pode ser salvo como favorito.
 7. Os favoritos podem ser acessados pelo ícone de marcador no topo.
-8. O perfil permite alterar a senha ou sair da conta.
+8. O usuário pode criar e consultar suas próprias receitas.
+9. O perfil permite alterar a senha ou sair da conta.
 
 ## Estrutura do projeto
 
@@ -76,6 +87,8 @@ lib/
 │   │   └── auth_page.dart            # Login, cadastro e restauração de sessão
 │   ├── home/presentation/
 │   │   ├── pages/home_page.dart      # Busca de receitas
+│   │   ├── pages/create_recipe_page.dart
+│   │   ├── pages/my_recipes_page.dart
 │   │   ├── pages/saved_recipes_page.dart
 │   │   └── widgets/recipe_card.dart  # Card com ação de salvar
 │   └── profile/presentation/pages/
@@ -83,11 +96,13 @@ lib/
 ├── models/
 │   ├── app_user.dart                 # Modelo de usuário
 │   ├── ingredient.dart               # Modelo de ingrediente
-│   └── recipe.dart                   # Modelo de receita
+│   ├── recipe.dart                   # Modelo de receita da Spoonacular
+│   └── user_recipe.dart              # Modelo de receita criada pelo usuário
 ├── repositories/
 │   ├── auth_repository.dart          # Cadastro, login e senha
 │   ├── recipe_repository.dart        # Abstração da busca
-│   └── saved_recipe_repository.dart  # CRUD das receitas salvas
+│   ├── saved_recipe_repository.dart  # CRUD das receitas salvas
+│   └── user_recipe_repository.dart   # CRUD das receitas próprias
 ├── services/
 │   └── spoonacular_service.dart      # Cliente HTTP da Spoonacular
 └── main.dart                         # Inicialização do aplicativo
@@ -95,7 +110,7 @@ lib/
 
 ## Banco de dados local
 
-O banco é criado em `recipe_project.db` usando `sqflite`. A versão atual é a **3**.
+O banco é criado em `recipe_project.db` usando `sqflite`. A versão atual é a **4**.
 
 ### Tabela `users`
 
@@ -122,6 +137,17 @@ Armazena uma única sessão lembrada localmente. Contém o ID do usuário, e-mai
 | `saved_at` | Data e hora em que foi salva |
 
 `user_id` e `recipe_id` formam a chave primária, impedindo duplicação da mesma receita para o mesmo usuário.
+
+### Tabela `user_recipes`
+
+| Campo | Descrição |
+| --- | --- |
+| `id` | Identificador da receita própria |
+| `user_id` | Usuário proprietário da receita |
+| `title` | Nome da receita |
+| `ingredients` | Ingredientes informados pelo usuário |
+| `instructions` | Modo de preparo informado pelo usuário |
+| `created_at` | Data e hora de criação |
 
 ## Configuração da Spoonacular
 
@@ -173,6 +199,7 @@ flutter test
 
 - Os dados são locais ao dispositivo; não existe backend ou sincronização entre dispositivos.
 - As receitas salvas armazenam os dados básicos retornados pela busca, não o passo a passo completo da receita.
+- As receitas próprias atualmente armazenam texto de ingredientes e preparo, sem foto ou edição posterior.
 - Não há recuperação de senha por e-mail.
 - A sessão lembrada é local e pode ser removida pelo botão **Sign out**.
 - A busca depende de internet e de uma chave válida da Spoonacular.
