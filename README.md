@@ -63,6 +63,9 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 - Leitura pública das receitas marcadas como públicas.
 - Salvamento local das receitas da comunidade para consultar depois.
 - Tela de receitas comunitárias salvas.
+- Avaliação das receitas com notas de 1 a 5 estrelas.
+- Média e quantidade de avaliações por receita.
+- Comentários públicos nas receitas da comunidade.
 - O SQLite continua sendo usado como cópia local das receitas do próprio usuário.
 
 ### Perfil
@@ -118,6 +121,7 @@ lib/
 │   ├── recipe_repository.dart        # Abstração da busca
 │   ├── saved_recipe_repository.dart  # CRUD das receitas salvas
 │   ├── saved_community_recipe_repository.dart
+│   ├── recipe_feedback_repository.dart # Avaliações e comentários online
 │   ├── public_recipe_repository.dart  # Publicação e leitura no Supabase
 │   └── user_recipe_repository.dart   # CRUD das receitas próprias
 ├── services/
@@ -177,6 +181,8 @@ Armazena uma única sessão lembrada localmente. Contém o ID do usuário, e-mai
 | `ingredients` | Ingredientes da receita |
 | `instructions` | Modo de preparo |
 | `saved_at` | Data e hora em que foi salva |
+
+As tabelas `recipe_ratings` e `recipe_comments` ficam no Supabase. O arquivo `supabase_schema.sql` cria essas tabelas, suas chaves estrangeiras, permissões e políticas RLS.
 
 ## Configuração do Supabase
 

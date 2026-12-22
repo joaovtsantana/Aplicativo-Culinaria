@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../models/app_user.dart';
 import '../../../../models/public_recipe.dart';
+import '../../../../models/recipe_comment.dart';
 import '../../../../repositories/public_recipe_repository.dart';
+import '../../../../repositories/recipe_feedback_repository.dart';
 import '../../../../repositories/saved_community_recipe_repository.dart';
 import 'saved_community_recipes_page.dart';
 
@@ -203,6 +205,21 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
     }
   }
 
+  Future<void> _openFeedback() async {
+    final user = widget.user;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in to rate and comment.')),
+      );
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _RecipeFeedbackSheet(recipe: widget.recipe, user: user),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -249,7 +266,189 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
             alignment: Alignment.centerLeft,
             child: Text(widget.recipe.instructions),
           ),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: _openFeedback,
+              icon: const Icon(Icons.rate_review_outlined),
+              label: const Text('Rate and comment'),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _RecipeFeedbackSheet extends StatefulWidget {
+  const _RecipeFeedbackSheet({required this.recipe, required this.user});
+
+  final PublicRecipe recipe;
+  final AppUser user;
+
+  @override
+  State<_RecipeFeedbackSheet> createState() => _RecipeFeedbackSheetState();
+}
+
+class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
+  final _repository = RecipeFeedbackRepository();
+  final _commentController = TextEditingController();
+  var _rating = 0;
+  var _average = 0.0;
+  var _ratingCount = 0;
+  var _comments = const <RecipeComment>[];
+  var _isLoading = true;
+  var _isSaving = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFeedback();
+  }
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadFeedback() async {
+    try {
+      final results = await Future.wait([
+        _repository.getRatingSummary(recipeId: widget.recipe.id),
+        _repository.getComments(recipeId: widget.recipe.id),
+      ]);
+      if (!mounted) return;
+      final summary = results[0] as RecipeRatingSummary;
+      setState(() {
+        _average = summary.average;
+        _ratingCount = summary.count;
+        _comments = results[1] as List<RecipeComment>;
+        _isLoading = false;
+      });
+    } on RecipeFeedbackException catch (error) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = error.message;
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_rating == 0 && _commentController.text.trim().isEmpty) return;
+    setState(() => _isSaving = true);
+    try {
+      if (_rating > 0) {
+        await _repository.saveRating(
+          recipeId: widget.recipe.id,
+          user: widget.user,
+          rating: _rating,
+        );
+      }
+      if (_commentController.text.trim().isNotEmpty) {
+        await _repository.addComment(
+          recipeId: widget.recipe.id,
+          user: widget.user,
+          content: _commentController.text,
+        );
+      }
+      if (!mounted) return;
+      _commentController.clear();
+      await _loadFeedback();
+    } on RecipeFeedbackException catch (error) {
+      if (mounted) setState(() => _errorMessage = error.message);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: _isLoading
+            ? const SizedBox(
+                height: 180,
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Reviews and comments',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _ratingCount == 0
+                          ? 'No ratings yet'
+                          : '${_average.toStringAsFixed(1)} / 5 (${_ratingCount} ratings)',
+                    ),
+                    Row(
+                      children: List.generate(
+                        5,
+                        (index) => IconButton(
+                          onPressed: () => setState(() => _rating = index + 1),
+                          icon: Icon(
+                            index < _rating
+                                ? Icons.star
+                                : Icons.star_border,
+                            color: Colors.amber,
+                          ),
+                        ),
+                      ),
+                    ),
+                    TextField(
+                      controller: _commentController,
+                      minLines: 2,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        labelText: 'Write a comment',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_errorMessage != null)
+                      Text(
+                        _errorMessage!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    FilledButton(
+                      onPressed: _isSaving ? null : _submit,
+                      child: _isSaving
+                          ? const CircularProgressIndicator()
+                          : const Text('Publish feedback'),
+                    ),
+                    const Divider(height: 28),
+                    if (_comments.isEmpty)
+                      const Text('No comments yet.')
+                    else
+                      ..._comments.map(
+                        (comment) => ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const CircleAvatar(
+                            child: Icon(Icons.person_outline),
+                          ),
+                          title: Text(comment.userName),
+                          subtitle: Text(comment.content),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
       ),
     );
   }
