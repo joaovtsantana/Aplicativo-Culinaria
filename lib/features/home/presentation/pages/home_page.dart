@@ -120,7 +120,9 @@ class _HomePageState extends State<HomePage> {
             icon: const Icon(Icons.public),
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const PublicRecipesPage()),
+                MaterialPageRoute(
+                  builder: (_) => PublicRecipesPage(user: widget.user),
+                ),
               );
             },
           ),

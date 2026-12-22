@@ -58,8 +58,11 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 ### Comunidade online
 
 - Tela **Community recipes** para visualizar receitas públicas de todos os usuários.
+- Busca local de receitas da comunidade pelo nome.
 - Publicação online usando a API REST do Supabase.
 - Leitura pública das receitas marcadas como públicas.
+- Salvamento local das receitas da comunidade para consultar depois.
+- Tela de receitas comunitárias salvas.
 - O SQLite continua sendo usado como cópia local das receitas do próprio usuário.
 
 ### Perfil
@@ -100,6 +103,7 @@ lib/
 │   │   ├── pages/create_recipe_page.dart
 │   │   ├── pages/my_recipes_page.dart
 │   │   ├── pages/public_recipes_page.dart
+│   │   ├── pages/saved_community_recipes_page.dart
 │   │   ├── pages/saved_recipes_page.dart
 │   │   └── widgets/recipe_card.dart  # Card com ação de salvar
 │   └── profile/presentation/pages/
@@ -113,6 +117,7 @@ lib/
 │   ├── auth_repository.dart          # Cadastro, login e senha
 │   ├── recipe_repository.dart        # Abstração da busca
 │   ├── saved_recipe_repository.dart  # CRUD das receitas salvas
+│   ├── saved_community_recipe_repository.dart
 │   ├── public_recipe_repository.dart  # Publicação e leitura no Supabase
 │   └── user_recipe_repository.dart   # CRUD das receitas próprias
 ├── services/
@@ -122,7 +127,7 @@ lib/
 
 ## Banco de dados local
 
-O banco é criado em `recipe_project.db` usando `sqflite`. A versão atual é a **4**.
+O banco é criado em `recipe_project.db` usando `sqflite`. A versão atual é a **5**.
 
 ### Tabela `users`
 
@@ -160,6 +165,18 @@ Armazena uma única sessão lembrada localmente. Contém o ID do usuário, e-mai
 | `ingredients` | Ingredientes informados pelo usuário |
 | `instructions` | Modo de preparo informado pelo usuário |
 | `created_at` | Data e hora de criação |
+
+### Tabela `saved_community_recipes`
+
+| Campo | Descrição |
+| --- | --- |
+| `user_id` | Usuário que salvou a receita |
+| `public_recipe_id` | ID da receita publicada no Supabase |
+| `author_name` | Autor da receita |
+| `title` | Título da receita |
+| `ingredients` | Ingredientes da receita |
+| `instructions` | Modo de preparo |
+| `saved_at` | Data e hora em que foi salva |
 
 ## Configuração do Supabase
 

@@ -22,7 +22,7 @@ class LocalDatabase {
     final databasePath = path.join(databasesPath, 'recipe_project.db');
     _database = await openDatabase(
       databasePath,
-      version: 4,
+      version: 5,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE users (
@@ -64,6 +64,19 @@ class LocalDatabase {
             FOREIGN KEY (user_id) REFERENCES users (id)
           )
         ''');
+        await db.execute('''
+          CREATE TABLE saved_community_recipes (
+            user_id INTEGER NOT NULL,
+            public_recipe_id TEXT NOT NULL,
+            author_name TEXT NOT NULL,
+            title TEXT NOT NULL,
+            ingredients TEXT NOT NULL,
+            instructions TEXT NOT NULL,
+            saved_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, public_recipe_id),
+            FOREIGN KEY (user_id) REFERENCES users (id)
+          )
+        ''');
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -99,6 +112,21 @@ class LocalDatabase {
               ingredients TEXT NOT NULL,
               instructions TEXT NOT NULL,
               created_at TEXT NOT NULL,
+              FOREIGN KEY (user_id) REFERENCES users (id)
+            )
+          ''');
+        }
+        if (oldVersion < 5) {
+          await db.execute('''
+            CREATE TABLE saved_community_recipes (
+              user_id INTEGER NOT NULL,
+              public_recipe_id TEXT NOT NULL,
+              author_name TEXT NOT NULL,
+              title TEXT NOT NULL,
+              ingredients TEXT NOT NULL,
+              instructions TEXT NOT NULL,
+              saved_at TEXT NOT NULL,
+              PRIMARY KEY (user_id, public_recipe_id),
               FOREIGN KEY (user_id) REFERENCES users (id)
             )
           ''');
