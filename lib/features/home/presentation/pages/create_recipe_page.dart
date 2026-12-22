@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../models/app_user.dart';
+import '../../../../repositories/public_recipe_repository.dart';
 import '../../../../repositories/user_recipe_repository.dart';
 
 class CreateRecipePage extends StatefulWidget {
@@ -18,7 +19,9 @@ class _CreateRecipePageState extends State<CreateRecipePage> {
   final _ingredientsController = TextEditingController();
   final _instructionsController = TextEditingController();
   final _repository = const UserRecipeRepository();
+  final _publicRepository = PublicRecipeRepository();
   var _isSaving = false;
+  String? _errorMessage;
 
   @override
   void dispose() {
@@ -32,13 +35,16 @@ class _CreateRecipePageState extends State<CreateRecipePage> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSaving = true);
     try {
-      await _repository.create(
+      final recipe = await _repository.create(
         userId: widget.user.id,
         title: _titleController.text,
         ingredients: _ingredientsController.text,
         instructions: _instructionsController.text,
       );
+      await _publicRepository.publish(recipe: recipe, author: widget.user);
       if (mounted) Navigator.of(context).pop(true);
+    } on PublicRecipeException catch (error) {
+      if (mounted) setState(() => _errorMessage = error.message);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -95,6 +101,13 @@ class _CreateRecipePageState extends State<CreateRecipePage> {
                   : null,
             ),
             const SizedBox(height: 24),
+            if (_errorMessage != null) ...[
+              Text(
+                _errorMessage!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 12),
+            ],
             FilledButton.icon(
               onPressed: _isSaving ? null : _save,
               icon: _isSaving

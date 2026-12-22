@@ -29,6 +29,8 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 - Integração com a API Spoonacular usando o endpoint `complexSearch`.
 - Retorno de até 20 resultados por busca.
 - Exibição de título e imagem da receita.
+- Filtro local por nome entre os resultados carregados.
+- Mensagem quando nenhum resultado corresponde ao filtro.
 - Estado de carregamento, resultado vazio e mensagens de erro de API ou conexão.
 - Fallback visual com ícone de restaurante quando a receita não possui imagem ou a imagem falha.
 
@@ -51,6 +53,14 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 - Expansão de cada receita para visualizar ingredientes e modo de preparo.
 - Exclusão de receitas próprias.
 - Dados persistidos localmente e vinculados ao usuário atual.
+- Ao criar uma receita, ela também é publicada no Supabase para aparecer na comunidade.
+
+### Comunidade online
+
+- Tela **Community recipes** para visualizar receitas públicas de todos os usuários.
+- Publicação online usando a API REST do Supabase.
+- Leitura pública das receitas marcadas como públicas.
+- O SQLite continua sendo usado como cópia local das receitas do próprio usuário.
 
 ### Perfil
 
@@ -89,6 +99,7 @@ lib/
 │   │   ├── pages/home_page.dart      # Busca de receitas
 │   │   ├── pages/create_recipe_page.dart
 │   │   ├── pages/my_recipes_page.dart
+│   │   ├── pages/public_recipes_page.dart
 │   │   ├── pages/saved_recipes_page.dart
 │   │   └── widgets/recipe_card.dart  # Card com ação de salvar
 │   └── profile/presentation/pages/
@@ -102,6 +113,7 @@ lib/
 │   ├── auth_repository.dart          # Cadastro, login e senha
 │   ├── recipe_repository.dart        # Abstração da busca
 │   ├── saved_recipe_repository.dart  # CRUD das receitas salvas
+│   ├── public_recipe_repository.dart  # Publicação e leitura no Supabase
 │   └── user_recipe_repository.dart   # CRUD das receitas próprias
 ├── services/
 │   └── spoonacular_service.dart      # Cliente HTTP da Spoonacular
@@ -148,6 +160,22 @@ Armazena uma única sessão lembrada localmente. Contém o ID do usuário, e-mai
 | `ingredients` | Ingredientes informados pelo usuário |
 | `instructions` | Modo de preparo informado pelo usuário |
 | `created_at` | Data e hora de criação |
+
+## Configuração do Supabase
+
+O aplicativo usa a API REST do Supabase para publicar e listar receitas da comunidade. A URL e a Publishable key ficam em `lib/core/config/app_config.dart` e podem ser substituídas por variáveis de compilação:
+
+```bash
+flutter run \
+  --dart-define=SUPABASE_URL=https://seu-projeto.supabase.co \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=sua-chave-publica
+```
+
+Para criar a tabela e as políticas de segurança, execute o conteúdo de [`supabase_schema.sql`](./supabase_schema.sql) no **Supabase Dashboard → SQL Editor**.
+
+O aplicativo usa somente a Publishable key. Nunca use uma `sb_secret` ou `service_role` no Flutter.
+
+> A política de publicação atual permite que qualquer cliente com a chave pública envie uma receita informando o nome do autor. Para produção, o ideal é substituir a autenticação local pelo Supabase Auth e usar `auth.uid()` nas políticas RLS.
 
 ## Configuração da Spoonacular
 
@@ -200,6 +228,8 @@ flutter test
 - Os dados são locais ao dispositivo; não existe backend ou sincronização entre dispositivos.
 - As receitas salvas armazenam os dados básicos retornados pela busca, não o passo a passo completo da receita.
 - As receitas próprias atualmente armazenam texto de ingredientes e preparo, sem foto ou edição posterior.
+- A sincronização online depende da tabela e das políticas criadas pelo arquivo `supabase_schema.sql`.
+- A publicação usa a autenticação local atual apenas para informar o nome do autor; ainda não há Supabase Auth.
 - Não há recuperação de senha por e-mail.
 - A sessão lembrada é local e pode ser removida pelo botão **Sign out**.
 - A busca depende de internet e de uma chave válida da Spoonacular.

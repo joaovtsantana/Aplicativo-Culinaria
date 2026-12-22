@@ -1,0 +1,78 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../core/config/app_config.dart';
+import '../models/app_user.dart';
+import '../models/public_recipe.dart';
+import '../models/user_recipe.dart';
+
+class PublicRecipeRepository {
+  PublicRecipeRepository({http.Client? client})
+    : _client = client ?? http.Client();
+
+  final http.Client _client;
+
+  Map<String, String> get _headers => {
+    'apikey': AppConfig.supabasePublishableKey,
+    'Authorization': 'Bearer ${AppConfig.supabasePublishableKey}',
+    'Content-Type': 'application/json',
+  };
+
+  Uri get _endpoint =>
+      Uri.parse('${AppConfig.supabaseUrl}/rest/v1/public_recipes');
+
+  Future<void> publish({
+    required UserRecipe recipe,
+    required AppUser author,
+  }) async {
+    final response = await _client.post(
+      _endpoint,
+      headers: {..._headers, 'Prefer': 'return=minimal'},
+      body: jsonEncode({
+        'author_name': author.name,
+        'title': recipe.title,
+        'ingredients': recipe.ingredients,
+        'instructions': recipe.instructions,
+        'is_public': true,
+      }),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw PublicRecipeException(
+        'Unable to publish recipe (${response.statusCode}): ${response.body}',
+      );
+    }
+  }
+
+  Future<List<PublicRecipe>> getAll() async {
+    final uri = _endpoint.replace(
+      queryParameters: {
+        'select': 'id,author_name,title,ingredients,instructions,created_at',
+        'is_public': 'eq.true',
+        'order': 'created_at.desc',
+      },
+    );
+    final response = await _client.get(uri, headers: _headers);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw PublicRecipeException(
+        'Unable to load community recipes (${response.statusCode}): ${response.body}',
+      );
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List) {
+      throw const PublicRecipeException('Invalid response from Supabase.');
+    }
+    return decoded
+        .map((item) => PublicRecipe.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+}
+
+class PublicRecipeException implements Exception {
+  const PublicRecipeException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

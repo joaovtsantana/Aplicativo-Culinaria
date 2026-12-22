@@ -7,6 +7,7 @@ import '../../../../models/app_user.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
 import 'create_recipe_page.dart';
 import 'my_recipes_page.dart';
+import 'public_recipes_page.dart';
 import 'saved_recipes_page.dart';
 import '../widgets/recipe_card.dart';
 
@@ -25,6 +26,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final _searchController = TextEditingController();
+  final _nameFilterController = TextEditingController();
   var _recipes = const <Recipe>[];
   var _isLoading = false;
   var _hasSearched = false;
@@ -33,7 +35,16 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _searchController.dispose();
+    _nameFilterController.dispose();
     super.dispose();
+  }
+
+  List<Recipe> get _filteredRecipes {
+    final filter = _nameFilterController.text.trim().toLowerCase();
+    if (filter.isEmpty) return _recipes;
+    return _recipes
+        .where((recipe) => recipe.title.toLowerCase().contains(filter))
+        .toList();
   }
 
   Future<void> _search() async {
@@ -105,6 +116,15 @@ class _HomePageState extends State<HomePage> {
                   },
           ),
           IconButton(
+            tooltip: 'Community recipes',
+            icon: const Icon(Icons.public),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PublicRecipesPage()),
+              );
+            },
+          ),
+          IconButton(
             tooltip: 'My profile',
             icon: const Icon(Icons.account_circle_outlined),
             onPressed: () {
@@ -155,10 +175,37 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 24),
+          if (_recipes.isNotEmpty) ...[
+            TextField(
+              controller: _nameFilterController,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Filter recipes by name',
+                hintText: 'E.g. pasta',
+                prefixIcon: const Icon(Icons.filter_list),
+                suffixIcon: _nameFilterController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear filter',
+                        onPressed: () {
+                          _nameFilterController.clear();
+                          setState(() {});
+                        },
+                        icon: const Icon(Icons.clear),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
           if (_isLoading)
             const Center(child: CircularProgressIndicator())
           else if (_errorMessage != null)
             _MessageCard(message: _errorMessage!, icon: Icons.error_outline)
+          else if (_recipes.isNotEmpty && _filteredRecipes.isEmpty)
+            const _MessageCard(
+              message: 'No recipe matches this name filter.',
+              icon: Icons.filter_list_off,
+            )
           else if (_recipes.isEmpty && _hasSearched)
             const _MessageCard(
               message: 'No recipes found.',
@@ -170,7 +217,7 @@ class _HomePageState extends State<HomePage> {
               icon: Icons.restaurant_menu,
             )
           else
-            ..._recipes.map(
+            ..._filteredRecipes.map(
               (recipe) => Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: RecipeCard(recipe: recipe, userId: widget.user?.id),
