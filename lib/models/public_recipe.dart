@@ -1,6 +1,7 @@
 class PublicRecipe {
   const PublicRecipe({
     required this.id,
+    required this.authorKey,
     required this.authorName,
     required this.title,
     required this.ingredients,
@@ -9,6 +10,7 @@ class PublicRecipe {
   });
 
   final String id;
+  final String authorKey;
   final String authorName;
   final String title;
   final String ingredients;
@@ -18,6 +20,7 @@ class PublicRecipe {
   factory PublicRecipe.fromJson(Map<String, dynamic> json) {
     return PublicRecipe(
       id: json['id'].toString(),
+      authorKey: json['author_key'] as String? ?? '',
       authorName: json['author_name'] as String? ?? 'Community member',
       title: json['title'] as String,
       ingredients: json['ingredients'] as String,

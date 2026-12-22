@@ -76,7 +76,7 @@ class RecipeFeedbackRepository {
     final response = await _client.get(
       _endpoint('recipe_comments').replace(
         queryParameters: {
-          'select': 'id,user_name,content,created_at',
+          'select': 'id,recipe_id,user_key,user_name,content,parent_id,created_at',
           'recipe_id': 'eq.$recipeId',
           'order': 'created_at.desc',
         },
@@ -94,6 +94,7 @@ class RecipeFeedbackRepository {
     required String recipeId,
     required AppUser user,
     required String content,
+    String? parentId,
   }) async {
     final response = await _client.post(
       _endpoint('recipe_comments'),
@@ -103,6 +104,7 @@ class RecipeFeedbackRepository {
         'user_key': user.email,
         'user_name': user.name,
         'content': content.trim(),
+        if (parentId != null) 'parent_id': int.parse(parentId),
       }),
     );
     _ensureSuccess(response);

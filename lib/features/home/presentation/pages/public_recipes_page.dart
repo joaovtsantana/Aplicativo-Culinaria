@@ -300,7 +300,12 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
   var _comments = const <RecipeComment>[];
   var _isLoading = true;
   var _isSaving = false;
+  String? _replyingTo;
   String? _errorMessage;
+
+  bool get _isOwner =>
+      widget.recipe.authorKey.isNotEmpty &&
+      widget.recipe.authorKey == widget.user.email;
 
   @override
   void initState() {
@@ -349,15 +354,18 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
           rating: _rating,
         );
       }
-      if (_commentController.text.trim().isNotEmpty) {
+      if (_commentController.text.trim().isNotEmpty &&
+          (!_isOwner || _replyingTo != null)) {
         await _repository.addComment(
           recipeId: widget.recipe.id,
           user: widget.user,
           content: _commentController.text,
+          parentId: _replyingTo,
         );
       }
       if (!mounted) return;
       _commentController.clear();
+      setState(() => _replyingTo = null);
       await _loadFeedback();
     } on RecipeFeedbackException catch (error) {
       if (mounted) setState(() => _errorMessage = error.message);
@@ -409,15 +417,34 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
                         ),
                       ),
                     ),
-                    TextField(
-                      controller: _commentController,
-                      minLines: 2,
-                      maxLines: 4,
-                      decoration: const InputDecoration(
-                        labelText: 'Write a comment',
-                        alignLabelWithHint: true,
+                    if (_isOwner)
+                      Text(
+                        _replyingTo == null
+                            ? 'As the owner, you can only reply to comments from other users.'
+                            : 'Replying to a community comment',
+                      )
+                    else
+                      TextField(
+                        controller: _commentController,
+                        minLines: 2,
+                        maxLines: 4,
+                        decoration: const InputDecoration(
+                          labelText: 'Write a comment',
+                          alignLabelWithHint: true,
+                        ),
                       ),
-                    ),
+                    if (_isOwner && _replyingTo != null) ...[
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _commentController,
+                        minLines: 2,
+                        maxLines: 4,
+                        decoration: const InputDecoration(
+                          labelText: 'Write your reply',
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     if (_errorMessage != null)
                       Text(
@@ -436,16 +463,44 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
                     if (_comments.isEmpty)
                       const Text('No comments yet.')
                     else
-                      ..._comments.map(
-                        (comment) => ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.person_outline),
+                      ..._comments
+                          .where((comment) => comment.parentId == null)
+                          .expand(
+                            (comment) => [
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const CircleAvatar(
+                                  child: Icon(Icons.person_outline),
+                                ),
+                                title: Text(comment.userName),
+                                subtitle: Text(comment.content),
+                                trailing: _isOwner &&
+                                        comment.userKey != widget.user.email
+                                    ? TextButton(
+                                        onPressed: () => setState(() {
+                                          _replyingTo = comment.id;
+                                        }),
+                                        child: const Text('Reply'),
+                                      )
+                                    : null,
+                              ),
+                              ..._comments
+                                  .where(
+                                    (reply) => reply.parentId == comment.id,
+                                  )
+                                  .map(
+                                    (reply) => Padding(
+                                      padding: const EdgeInsets.only(left: 48),
+                                      child: ListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        leading: const Icon(Icons.reply),
+                                        title: Text(reply.userName),
+                                        subtitle: Text(reply.content),
+                                      ),
+                                    ),
+                                  ),
+                            ],
                           ),
-                          title: Text(comment.userName),
-                          subtitle: Text(comment.content),
-                        ),
-                      ),
                   ],
                 ),
               ),

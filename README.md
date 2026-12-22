@@ -66,6 +66,7 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 - Avaliação das receitas com notas de 1 a 5 estrelas.
 - Média e quantidade de avaliações por receita.
 - Comentários públicos nas receitas da comunidade.
+- O autor da receita não pode criar comentário próprio; pode apenas responder comentários de terceiros.
 - O SQLite continua sendo usado como cópia local das receitas do próprio usuário.
 
 ### Perfil
@@ -131,7 +132,7 @@ lib/
 
 ## Banco de dados local
 
-O banco é criado em `recipe_project.db` usando `sqflite`. A versão atual é a **5**.
+O banco é criado em `recipe_project.db` usando `sqflite`. A versão atual é a **6**.
 
 ### Tabela `users`
 
@@ -177,12 +178,13 @@ Armazena uma única sessão lembrada localmente. Contém o ID do usuário, e-mai
 | `user_id` | Usuário que salvou a receita |
 | `public_recipe_id` | ID da receita publicada no Supabase |
 | `author_name` | Autor da receita |
+| `author_key` | Identificador local do autor |
 | `title` | Título da receita |
 | `ingredients` | Ingredientes da receita |
 | `instructions` | Modo de preparo |
 | `saved_at` | Data e hora em que foi salva |
 
-As tabelas `recipe_ratings` e `recipe_comments` ficam no Supabase. O arquivo `supabase_schema.sql` cria essas tabelas, suas chaves estrangeiras, permissões e políticas RLS.
+As tabelas `recipe_ratings` e `recipe_comments` ficam no Supabase. O arquivo `supabase_schema.sql` cria essas tabelas, suas chaves estrangeiras, permissões e políticas RLS. Os comentários usam `parent_id` para representar respostas.
 
 ## Configuração do Supabase
 

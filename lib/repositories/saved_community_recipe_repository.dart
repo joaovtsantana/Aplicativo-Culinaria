@@ -21,24 +21,18 @@ class SavedCommunityRecipeRepository {
     return rows.isNotEmpty;
   }
 
-  Future<void> save({
-    required int userId,
-    required PublicRecipe recipe,
-  }) async {
+  Future<void> save({required int userId, required PublicRecipe recipe}) async {
     final db = await LocalDatabase.instance.database;
-    await db.insert(
-      'saved_community_recipes',
-      {
-        'user_id': userId,
-        'public_recipe_id': recipe.id,
-        'author_name': recipe.authorName,
-        'title': recipe.title,
-        'ingredients': recipe.ingredients,
-        'instructions': recipe.instructions,
-        'saved_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('saved_community_recipes', {
+      'user_id': userId,
+      'public_recipe_id': recipe.id,
+      'author_name': recipe.authorName,
+      'author_key': recipe.authorKey,
+      'title': recipe.title,
+      'ingredients': recipe.ingredients,
+      'instructions': recipe.instructions,
+      'saved_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> remove({
@@ -65,6 +59,7 @@ class SavedCommunityRecipeRepository {
         .map(
           (row) => PublicRecipe(
             id: row['public_recipe_id'] as String,
+            authorKey: row['author_key'] as String,
             authorName: row['author_name'] as String,
             title: row['title'] as String,
             ingredients: row['ingredients'] as String,
