@@ -6,6 +6,7 @@ import '../../../../models/recipe_comment.dart';
 import '../../../../repositories/public_recipe_repository.dart';
 import '../../../../repositories/recipe_feedback_repository.dart';
 import '../../../../repositories/saved_community_recipe_repository.dart';
+import '../../../../repositories/user_recipe_repository.dart';
 import 'saved_community_recipes_page.dart';
 
 class PublicRecipesPage extends StatefulWidget {
@@ -162,11 +163,32 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
   final _repository = const SavedCommunityRecipeRepository();
   var _isSaved = false;
   var _isUpdating = false;
+  var _isOwner = false;
 
   @override
   void initState() {
     super.initState();
     _loadSavedState();
+    _loadOwnerState();
+  }
+
+  Future<void> _loadOwnerState() async {
+    final user = widget.user;
+    if (user == null) return;
+    if (widget.recipe.authorKey == user.email) {
+      if (mounted) setState(() => _isOwner = true);
+      return;
+    }
+    final localRecipes = await const UserRecipeRepository().getAll(
+      userId: user.id,
+    );
+    final isLocalRecipe = localRecipes.any(
+      (recipe) =>
+          recipe.title == widget.recipe.title &&
+          recipe.ingredients == widget.recipe.ingredients &&
+          recipe.instructions == widget.recipe.instructions,
+    );
+    if (mounted) setState(() => _isOwner = isLocalRecipe);
   }
 
   Future<void> _loadSavedState() async {
@@ -216,7 +238,11 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _RecipeFeedbackSheet(recipe: widget.recipe, user: user),
+      builder: (_) => _RecipeFeedbackSheet(
+        recipe: widget.recipe,
+        user: user,
+        isOwner: _isOwner,
+      ),
     );
   }
 
@@ -282,10 +308,15 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
 }
 
 class _RecipeFeedbackSheet extends StatefulWidget {
-  const _RecipeFeedbackSheet({required this.recipe, required this.user});
+  const _RecipeFeedbackSheet({
+    required this.recipe,
+    required this.user,
+    required this.isOwner,
+  });
 
   final PublicRecipe recipe;
   final AppUser user;
+  final bool isOwner;
 
   @override
   State<_RecipeFeedbackSheet> createState() => _RecipeFeedbackSheetState();
@@ -302,10 +333,6 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
   var _isSaving = false;
   String? _replyingTo;
   String? _errorMessage;
-
-  bool get _isOwner =>
-      widget.recipe.authorKey.isNotEmpty &&
-      widget.recipe.authorKey == widget.user.email;
 
   @override
   void initState() {
@@ -355,7 +382,7 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
         );
       }
       if (_commentController.text.trim().isNotEmpty &&
-          (!_isOwner || _replyingTo != null)) {
+          (!widget.isOwner || _replyingTo != null)) {
         await _repository.addComment(
           recipeId: widget.recipe.id,
           user: widget.user,
@@ -409,15 +436,13 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
                         (index) => IconButton(
                           onPressed: () => setState(() => _rating = index + 1),
                           icon: Icon(
-                            index < _rating
-                                ? Icons.star
-                                : Icons.star_border,
+                            index < _rating ? Icons.star : Icons.star_border,
                             color: Colors.amber,
                           ),
                         ),
                       ),
                     ),
-                    if (_isOwner)
+                    if (widget.isOwner)
                       Text(
                         _replyingTo == null
                             ? 'As the owner, you can only reply to comments from other users.'
@@ -433,7 +458,7 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
                           alignLabelWithHint: true,
                         ),
                       ),
-                    if (_isOwner && _replyingTo != null) ...[
+                    if (widget.isOwner && _replyingTo != null) ...[
                       const SizedBox(height: 8),
                       TextField(
                         controller: _commentController,
@@ -474,7 +499,8 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
                                 ),
                                 title: Text(comment.userName),
                                 subtitle: Text(comment.content),
-                                trailing: _isOwner &&
+                                trailing:
+                                    widget.isOwner &&
                                         comment.userKey != widget.user.email
                                     ? TextButton(
                                         onPressed: () => setState(() {
