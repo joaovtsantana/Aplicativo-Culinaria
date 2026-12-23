@@ -8,10 +8,12 @@ class RecipeDetailPage extends StatelessWidget {
   final Recipe recipe;
 
   String _highResolutionImageUrl(String imageUrl) {
-    return imageUrl.replaceFirst(
+    final resizedUrl = imageUrl.replaceFirst(
       RegExp(r'-\d+x\d+(?=\.[a-zA-Z]+(?:\?|$))'),
       '-636x393',
     );
+    if (resizedUrl != imageUrl) return resizedUrl;
+    return 'https://img.spoonacular.com/recipes/${recipe.id}-636x393.jpg';
   }
 
   @override
