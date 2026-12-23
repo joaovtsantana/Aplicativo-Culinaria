@@ -33,6 +33,7 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 - Mensagem quando nenhum resultado corresponde ao filtro.
 - Cards de busca clicáveis.
 - Tela de detalhes com imagem, resumo, ingredientes, tempo, porções e modo de preparo.
+- Tela de detalhes responsiva para celular, tablet e desktop.
 - Estado de carregamento, resultado vazio e mensagens de erro de API ou conexão.
 - Fallback visual com ícone de restaurante quando a receita não possui imagem ou a imagem falha.
 
