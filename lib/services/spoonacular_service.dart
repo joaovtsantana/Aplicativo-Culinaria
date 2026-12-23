@@ -29,7 +29,8 @@ class SpoonacularService {
         'apiKey': _apiKey,
         'query': query,
         'number': '20',
-        'addRecipeInformation': 'false',
+        'addRecipeInformation': 'true',
+        'fillIngredients': 'true',
       },
     );
 

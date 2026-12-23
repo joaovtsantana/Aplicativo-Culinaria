@@ -31,6 +31,8 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 - Exibição de título e imagem da receita.
 - Filtro local por nome entre os resultados carregados.
 - Mensagem quando nenhum resultado corresponde ao filtro.
+- Cards de busca clicáveis.
+- Tela de detalhes com imagem, resumo, ingredientes, tempo, porções e modo de preparo.
 - Estado de carregamento, resultado vazio e mensagens de erro de API ou conexão.
 - Fallback visual com ícone de restaurante quando a receita não possui imagem ou a imagem falha.
 
@@ -107,6 +109,7 @@ lib/
 │   │   ├── pages/create_recipe_page.dart
 │   │   ├── pages/my_recipes_page.dart
 │   │   ├── pages/public_recipes_page.dart
+│   │   ├── pages/recipe_detail_page.dart
 │   │   ├── pages/saved_community_recipes_page.dart
 │   │   ├── pages/saved_recipes_page.dart
 │   │   └── widgets/recipe_card.dart  # Card com ação de salvar

@@ -8,12 +8,14 @@ class RecipeCard extends StatefulWidget {
     required this.recipe,
     this.userId,
     this.onSavedChanged,
+    this.onTap,
     super.key,
   });
 
   final Recipe recipe;
   final int? userId;
   final ValueChanged<bool>? onSavedChanged;
+  final VoidCallback? onTap;
 
   @override
   State<RecipeCard> createState() => _RecipeCardState();
@@ -74,9 +76,11 @@ class _RecipeCardState extends State<RecipeCard> {
   Widget build(BuildContext context) {
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Container(
             height: 150,
             color: const Color(0xFFFFD8B8),
@@ -127,7 +131,8 @@ class _RecipeCardState extends State<RecipeCard> {
               ],
             ),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }

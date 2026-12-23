@@ -8,6 +8,7 @@ import '../../../profile/presentation/pages/profile_page.dart';
 import 'create_recipe_page.dart';
 import 'my_recipes_page.dart';
 import 'public_recipes_page.dart';
+import 'recipe_detail_page.dart';
 import 'saved_recipes_page.dart';
 import '../widgets/recipe_card.dart';
 
@@ -222,7 +223,17 @@ class _HomePageState extends State<HomePage> {
             ..._filteredRecipes.map(
               (recipe) => Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: RecipeCard(recipe: recipe, userId: widget.user?.id),
+                child: RecipeCard(
+                  recipe: recipe,
+                  userId: widget.user?.id,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => RecipeDetailPage(recipe: recipe),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
         ],
