@@ -164,19 +164,30 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
   var _isSaved = false;
   var _isUpdating = false;
   var _isOwner = false;
+  var _ownerResolved = false;
 
   @override
   void initState() {
     super.initState();
+    final user = widget.user;
+    _isOwner = user != null && widget.recipe.authorKey == user.email;
     _loadSavedState();
     _loadOwnerState();
   }
 
   Future<void> _loadOwnerState() async {
     final user = widget.user;
-    if (user == null) return;
+    if (user == null) {
+      if (mounted) setState(() => _ownerResolved = true);
+      return;
+    }
     if (widget.recipe.authorKey == user.email) {
-      if (mounted) setState(() => _isOwner = true);
+      if (mounted) {
+        setState(() {
+          _isOwner = true;
+          _ownerResolved = true;
+        });
+      }
       return;
     }
     final localRecipes = await const UserRecipeRepository().getAll(
@@ -188,7 +199,12 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
           recipe.ingredients == widget.recipe.ingredients &&
           recipe.instructions == widget.recipe.instructions,
     );
-    if (mounted) setState(() => _isOwner = isLocalRecipe);
+    if (mounted) {
+      setState(() {
+        _isOwner = isLocalRecipe;
+        _ownerResolved = true;
+      });
+    }
   }
 
   Future<void> _loadSavedState() async {
@@ -242,7 +258,41 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
         recipe: widget.recipe,
         user: user,
         isOwner: _isOwner,
+        ownerReplyOnly: _isOwner,
       ),
+    );
+  }
+
+  Widget _buildFeedbackActions() {
+    if (!_ownerResolved) {
+      return OutlinedButton.icon(
+        onPressed: null,
+        icon: const Icon(Icons.hourglass_empty),
+        label: const Text('Checking recipe owner...'),
+      );
+    }
+    if (_isOwner) {
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          OutlinedButton.icon(
+            onPressed: null,
+            icon: const Icon(Icons.rate_review_outlined),
+            label: const Text('Rate and comment'),
+          ),
+          FilledButton.tonalIcon(
+            onPressed: _openFeedback,
+            icon: const Icon(Icons.reply),
+            label: const Text('Reply to comments'),
+          ),
+        ],
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: _openFeedback,
+      icon: const Icon(Icons.rate_review_outlined),
+      label: const Text('Rate and comment'),
     );
   }
 
@@ -295,11 +345,7 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
           const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: _openFeedback,
-              icon: const Icon(Icons.rate_review_outlined),
-              label: const Text('Rate and comment'),
-            ),
+            child: _buildFeedbackActions(),
           ),
         ],
       ),
@@ -312,11 +358,13 @@ class _RecipeFeedbackSheet extends StatefulWidget {
     required this.recipe,
     required this.user,
     required this.isOwner,
+    required this.ownerReplyOnly,
   });
 
   final PublicRecipe recipe;
   final AppUser user;
   final bool isOwner;
+  final bool ownerReplyOnly;
 
   @override
   State<_RecipeFeedbackSheet> createState() => _RecipeFeedbackSheetState();
@@ -401,6 +449,69 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
     }
   }
 
+  List<Widget> _buildCommentWidgets(RecipeComment comment) {
+    final canReply =
+        widget.ownerReplyOnly && comment.userKey != widget.user.email;
+    return [
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+        title: Text(comment.userName),
+        subtitle: Text(comment.content),
+        trailing: canReply
+            ? TextButton(
+                onPressed: () => setState(() => _replyingTo = comment.id),
+                child: const Text('Reply'),
+              )
+            : null,
+      ),
+      if (_replyingTo == comment.id && canReply)
+        Padding(
+          padding: const EdgeInsets.only(left: 48, bottom: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _commentController,
+                  minLines: 1,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Write your reply',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Publish reply',
+                onPressed: _isSaving ? null : _submit,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.send),
+              ),
+            ],
+          ),
+        ),
+      ..._comments
+          .where((reply) => reply.parentId == comment.id)
+          .map(
+            (reply) => Padding(
+              padding: const EdgeInsets.only(left: 48),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.reply),
+                title: Text(reply.userName),
+                subtitle: Text(reply.content),
+              ),
+            ),
+          ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -421,34 +532,31 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Reviews and comments',
+                      widget.ownerReplyOnly
+                          ? 'Reply to comments'
+                          : 'Reviews and comments',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      _ratingCount == 0
-                          ? 'No ratings yet'
-                          : '${_average.toStringAsFixed(1)} / 5 (${_ratingCount} ratings)',
-                    ),
-                    Row(
-                      children: List.generate(
-                        5,
-                        (index) => IconButton(
-                          onPressed: () => setState(() => _rating = index + 1),
-                          icon: Icon(
-                            index < _rating ? Icons.star : Icons.star_border,
-                            color: Colors.amber,
+                    if (!widget.ownerReplyOnly) ...[
+                      Text(
+                        _ratingCount == 0
+                            ? 'No ratings yet'
+                            : '${_average.toStringAsFixed(1)} / 5 (${_ratingCount} ratings)',
+                      ),
+                      Row(
+                        children: List.generate(
+                          5,
+                          (index) => IconButton(
+                            onPressed: () =>
+                                setState(() => _rating = index + 1),
+                            icon: Icon(
+                              index < _rating ? Icons.star : Icons.star_border,
+                              color: Colors.amber,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    if (widget.isOwner)
-                      Text(
-                        _replyingTo == null
-                            ? 'As the owner, you can only reply to comments from other users.'
-                            : 'Replying to a community comment',
-                      )
-                    else
                       TextField(
                         controller: _commentController,
                         minLines: 2,
@@ -458,75 +566,35 @@ class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
                           alignLabelWithHint: true,
                         ),
                       ),
-                    if (widget.isOwner && _replyingTo != null) ...[
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _commentController,
-                        minLines: 2,
-                        maxLines: 4,
-                        decoration: const InputDecoration(
-                          labelText: 'Write your reply',
-                          alignLabelWithHint: true,
+                      const SizedBox(height: 12),
+                      if (_errorMessage != null)
+                        Text(
+                          _errorMessage!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
+                      FilledButton(
+                        onPressed: _isSaving ? null : _submit,
+                        child: _isSaving
+                            ? const CircularProgressIndicator()
+                            : const Text('Publish feedback'),
                       ),
-                    ],
-                    const SizedBox(height: 12),
-                    if (_errorMessage != null)
+                    ] else if (_errorMessage != null) ...[
                       Text(
                         _errorMessage!,
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),
                       ),
-                    FilledButton(
-                      onPressed: _isSaving ? null : _submit,
-                      child: _isSaving
-                          ? const CircularProgressIndicator()
-                          : const Text('Publish feedback'),
-                    ),
+                    ],
                     const Divider(height: 28),
                     if (_comments.isEmpty)
                       const Text('No comments yet.')
                     else
                       ..._comments
                           .where((comment) => comment.parentId == null)
-                          .expand(
-                            (comment) => [
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.person_outline),
-                                ),
-                                title: Text(comment.userName),
-                                subtitle: Text(comment.content),
-                                trailing:
-                                    widget.isOwner &&
-                                        comment.userKey != widget.user.email
-                                    ? TextButton(
-                                        onPressed: () => setState(() {
-                                          _replyingTo = comment.id;
-                                        }),
-                                        child: const Text('Reply'),
-                                      )
-                                    : null,
-                              ),
-                              ..._comments
-                                  .where(
-                                    (reply) => reply.parentId == comment.id,
-                                  )
-                                  .map(
-                                    (reply) => Padding(
-                                      padding: const EdgeInsets.only(left: 48),
-                                      child: ListTile(
-                                        contentPadding: EdgeInsets.zero,
-                                        leading: const Icon(Icons.reply),
-                                        title: Text(reply.userName),
-                                        subtitle: Text(reply.content),
-                                      ),
-                                    ),
-                                  ),
-                            ],
-                          ),
+                          .expand(_buildCommentWidgets),
                   ],
                 ),
               ),
