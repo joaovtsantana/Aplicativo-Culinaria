@@ -22,7 +22,7 @@ class LocalDatabase {
     final databasePath = path.join(databasesPath, 'recipe_project.db');
     _database = await openDatabase(
       databasePath,
-      version: 6,
+      version: 7,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE users (
@@ -48,6 +48,11 @@ class LocalDatabase {
             recipe_id INTEGER NOT NULL,
             title TEXT NOT NULL,
             image_url TEXT NOT NULL,
+            summary TEXT NOT NULL DEFAULT '',
+            ingredients_json TEXT NOT NULL DEFAULT '[]',
+            instructions TEXT NOT NULL DEFAULT '',
+            ready_in_minutes INTEGER,
+            servings INTEGER,
             saved_at TEXT NOT NULL,
             PRIMARY KEY (user_id, recipe_id),
             FOREIGN KEY (user_id) REFERENCES users (id)
@@ -133,9 +138,26 @@ class LocalDatabase {
             )
           ''');
         }
-        if (oldVersion < 6) {
+        if (oldVersion >= 5 && oldVersion < 6) {
           await db.execute(
             "ALTER TABLE saved_community_recipes ADD COLUMN author_key TEXT NOT NULL DEFAULT ''",
+          );
+        }
+        if (oldVersion < 7) {
+          await db.execute(
+            "ALTER TABLE saved_recipes ADD COLUMN summary TEXT NOT NULL DEFAULT ''",
+          );
+          await db.execute(
+            "ALTER TABLE saved_recipes ADD COLUMN ingredients_json TEXT NOT NULL DEFAULT '[]'",
+          );
+          await db.execute(
+            "ALTER TABLE saved_recipes ADD COLUMN instructions TEXT NOT NULL DEFAULT ''",
+          );
+          await db.execute(
+            'ALTER TABLE saved_recipes ADD COLUMN ready_in_minutes INTEGER',
+          );
+          await db.execute(
+            'ALTER TABLE saved_recipes ADD COLUMN servings INTEGER',
           );
         }
       },

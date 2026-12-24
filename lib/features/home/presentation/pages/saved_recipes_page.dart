@@ -4,6 +4,7 @@ import '../../../../models/app_user.dart';
 import '../../../../models/recipe.dart';
 import '../../../../repositories/saved_recipe_repository.dart';
 import '../widgets/recipe_card.dart';
+import 'recipe_detail_page.dart';
 
 class SavedRecipesPage extends StatefulWidget {
   const SavedRecipesPage({required this.user, super.key});
@@ -68,6 +69,13 @@ class _SavedRecipesPageState extends State<SavedRecipesPage> {
                     userId: widget.user.id,
                     onSavedChanged: (isSaved) {
                       if (!isSaved) _removeRecipe(recipe);
+                    },
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => RecipeDetailPage(recipe: recipe),
+                        ),
+                      );
                     },
                   ),
                 );

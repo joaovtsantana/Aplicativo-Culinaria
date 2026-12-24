@@ -34,6 +34,7 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 - Cards de busca clicáveis.
 - Tela de detalhes com imagem, resumo, ingredientes, tempo, porções e modo de preparo.
 - Tela de detalhes responsiva para celular, tablet e desktop.
+- Receitas salvas abrem os detalhes completos; favoritos antigos buscam os dados atualizados pela Spoonacular usando o ID da receita.
 - Estado de carregamento, resultado vazio e mensagens de erro de API ou conexão.
 - Fallback visual com ícone de restaurante quando a receita não possui imagem ou a imagem falha.
 

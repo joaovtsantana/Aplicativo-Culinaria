@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 
 import '../database/local_database.dart';
@@ -27,6 +29,11 @@ class SavedRecipeRepository {
         'recipe_id': recipe.id,
         'title': recipe.title,
         'image_url': recipe.imageUrl,
+        'summary': recipe.summary,
+        'ingredients_json': jsonEncode(recipe.ingredients),
+        'instructions': recipe.instructions,
+        'ready_in_minutes': recipe.readyInMinutes,
+        'servings': recipe.servings,
         'saved_at': DateTime.now().toIso8601String(),
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -50,14 +57,21 @@ class SavedRecipeRepository {
       whereArgs: [userId],
       orderBy: 'saved_at DESC',
     );
-    return rows
-        .map(
-          (row) => Recipe(
-            id: row['recipe_id'] as int,
-            title: row['title'] as String,
-            imageUrl: row['image_url'] as String,
-          ),
-        )
-        .toList();
+    return rows.map((row) {
+      final ingredientsJson = row['ingredients_json'] as String? ?? '[]';
+      final decodedIngredients = jsonDecode(ingredientsJson);
+      return Recipe(
+        id: row['recipe_id'] as int,
+        title: row['title'] as String,
+        imageUrl: row['image_url'] as String,
+        summary: row['summary'] as String? ?? '',
+        ingredients: decodedIngredients is List
+            ? decodedIngredients.map((item) => item.toString()).toList()
+            : const [],
+        instructions: row['instructions'] as String? ?? '',
+        readyInMinutes: (row['ready_in_minutes'] as num?)?.toInt(),
+        servings: (row['servings'] as num?)?.toInt(),
+      );
+    }).toList();
   }
 }

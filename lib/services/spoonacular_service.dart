@@ -63,6 +63,41 @@ class SpoonacularService {
         .map((item) => Recipe.fromSpoonacularJson(item as Map<String, dynamic>))
         .toList();
   }
+
+  Future<Recipe> getRecipeDetails(int recipeId) async {
+    if (_apiKey.isEmpty || _apiKey == 'PASTE_YOUR_SPOONACULAR_API_KEY_HERE') {
+      throw const SpoonacularException(
+        'Configure the SPOONACULAR_API_KEY to load recipe details.',
+      );
+    }
+
+    final uri = Uri.parse(
+      'https://api.spoonacular.com/recipes/$recipeId/information',
+    ).replace(queryParameters: {'apiKey': _apiKey});
+
+    late final http.Response response;
+    try {
+      response = await _client.get(uri).timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw const SpoonacularException(
+        'A Spoonacular demorou para responder. Tente novamente.',
+      );
+    } on http.ClientException catch (error) {
+      throw SpoonacularException('Connection error with Spoonacular: $error');
+    }
+
+    final decodedBody = jsonDecode(response.body);
+    if (decodedBody is! Map<String, dynamic>) {
+      throw const SpoonacularException('The API returned an invalid response.');
+    }
+    if (response.statusCode != 200) {
+      throw SpoonacularException(
+        decodedBody['message'] as String? ??
+            'Spoonacular returned status code ${response.statusCode}.',
+      );
+    }
+    return Recipe.fromSpoonacularJson(decodedBody);
+  }
 }
 
 class SpoonacularException implements Exception {

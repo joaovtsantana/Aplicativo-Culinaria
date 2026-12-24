@@ -1,11 +1,47 @@
 import 'package:flutter/material.dart';
 
 import '../../../../models/recipe.dart';
+import '../../../../services/spoonacular_service.dart';
 
-class RecipeDetailPage extends StatelessWidget {
+class RecipeDetailPage extends StatefulWidget {
   const RecipeDetailPage({required this.recipe, super.key});
 
   final Recipe recipe;
+
+  @override
+  State<RecipeDetailPage> createState() => _RecipeDetailPageState();
+}
+
+class _RecipeDetailPageState extends State<RecipeDetailPage> {
+  final _service = SpoonacularService();
+  late Recipe _recipe;
+  var _isLoadingDetails = false;
+  String? _detailsError;
+
+  @override
+  void initState() {
+    super.initState();
+    _recipe = widget.recipe;
+    if (_recipe.ingredients.isEmpty || _recipe.instructions.isEmpty) {
+      _loadCompleteDetails();
+    }
+  }
+
+  Future<void> _loadCompleteDetails() async {
+    setState(() {
+      _isLoadingDetails = true;
+      _detailsError = null;
+    });
+    try {
+      final details = await _service.getRecipeDetails(_recipe.id);
+      if (!mounted) return;
+      setState(() => _recipe = details);
+    } on SpoonacularException catch (error) {
+      if (mounted) setState(() => _detailsError = error.message);
+    } finally {
+      if (mounted) setState(() => _isLoadingDetails = false);
+    }
+  }
 
   String _highResolutionImageUrl(String imageUrl) {
     final resizedUrl = imageUrl.replaceFirst(
@@ -13,13 +49,13 @@ class RecipeDetailPage extends StatelessWidget {
       '-636x393',
     );
     if (resizedUrl != imageUrl) return resizedUrl;
-    return 'https://img.spoonacular.com/recipes/${recipe.id}-636x393.jpg';
+    return 'https://img.spoonacular.com/recipes/${_recipe.id}-636x393.jpg';
   }
 
   Widget _buildRecipeImage() {
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
-      child: recipe.imageUrl.isEmpty
+      child: _recipe.imageUrl.isEmpty
           ? const ColoredBox(
               color: Color(0xFFFFD8B8),
               child: Center(
@@ -31,7 +67,7 @@ class RecipeDetailPage extends StatelessWidget {
               ),
             )
           : Image.network(
-              _highResolutionImageUrl(recipe.imageUrl),
+              _highResolutionImageUrl(_recipe.imageUrl),
               width: double.infinity,
               height: double.infinity,
               cacheWidth: 1200,
@@ -45,7 +81,7 @@ class RecipeDetailPage extends StatelessWidget {
                 );
               },
               errorBuilder: (_, __, ___) => Image.network(
-                recipe.imageUrl,
+                _recipe.imageUrl,
                 width: double.infinity,
                 height: double.infinity,
                 cacheWidth: 1200,
@@ -64,36 +100,36 @@ class RecipeDetailPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(recipe.title, style: Theme.of(context).textTheme.headlineSmall),
+        Text(_recipe.title, style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
-        if (recipe.readyInMinutes != null || recipe.servings != null)
+        if (_recipe.readyInMinutes != null || _recipe.servings != null)
           Wrap(
             spacing: 16,
             runSpacing: 8,
             children: [
-              if (recipe.readyInMinutes != null)
+              if (_recipe.readyInMinutes != null)
                 Chip(
                   avatar: const Icon(Icons.timer_outlined, size: 18),
-                  label: Text('${recipe.readyInMinutes} min'),
+                  label: Text('${_recipe.readyInMinutes} min'),
                 ),
-              if (recipe.servings != null)
+              if (_recipe.servings != null)
                 Chip(
                   avatar: const Icon(Icons.people_outline, size: 18),
-                  label: Text('${recipe.servings} servings'),
+                  label: Text('${_recipe.servings} servings'),
                 ),
             ],
           ),
-        if (recipe.summary.isNotEmpty) ...[
+        if (_recipe.summary.isNotEmpty) ...[
           const SizedBox(height: 20),
-          _Section(title: 'About this recipe', child: Text(recipe.summary)),
+          _Section(title: 'About this recipe', child: Text(_recipe.summary)),
         ],
-        if (recipe.ingredients.isNotEmpty) ...[
+        if (_recipe.ingredients.isNotEmpty) ...[
           const SizedBox(height: 20),
           _Section(
             title: 'Ingredients',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: recipe.ingredients
+              children: _recipe.ingredients
                   .map(
                     (ingredient) => Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -114,11 +150,23 @@ class RecipeDetailPage extends StatelessWidget {
         _Section(
           title: 'Preparation method',
           child: Text(
-            recipe.instructions.isEmpty
+            _recipe.instructions.isEmpty
                 ? 'Preparation instructions are not available for this recipe.'
-                : recipe.instructions,
+                : _recipe.instructions,
           ),
         ),
+        if (_detailsError != null) ...[
+          const SizedBox(height: 20),
+          Text(
+            _detailsError!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+          TextButton.icon(
+            onPressed: _isLoadingDetails ? null : _loadCompleteDetails,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Try again'),
+          ),
+        ],
       ],
     );
   }
@@ -159,14 +207,25 @@ class RecipeDetailPage extends StatelessWidget {
                   ],
                 );
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1100),
-                child: content,
+          return Stack(
+            children: [
+              SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1100),
+                    child: content,
+                  ),
+                ),
               ),
-            ),
+              if (_isLoadingDetails)
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: LinearProgressIndicator(),
+                ),
+            ],
           );
         },
       ),
