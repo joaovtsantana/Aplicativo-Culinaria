@@ -56,4 +56,27 @@ class UserRecipeRepository {
       whereArgs: [recipeId, userId],
     );
   }
+
+  Future<void> updateMatching({
+    required int userId,
+    required String oldTitle,
+    required String oldIngredients,
+    required String oldInstructions,
+    required String title,
+    required String ingredients,
+    required String instructions,
+  }) async {
+    final db = await LocalDatabase.instance.database;
+    await db.update(
+      'user_recipes',
+      {
+        'title': title.trim(),
+        'ingredients': ingredients.trim(),
+        'instructions': instructions.trim(),
+      },
+      where:
+          'user_id = ? AND title = ? AND ingredients = ? AND instructions = ?',
+      whereArgs: [userId, oldTitle, oldIngredients, oldInstructions],
+    );
+  }
 }

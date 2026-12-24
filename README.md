@@ -71,6 +71,7 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 - Média e quantidade de avaliações por receita.
 - Comentários públicos nas receitas da comunidade.
 - O autor da receita não pode criar comentário próprio; pode apenas responder comentários de terceiros.
+- O autor pode editar o nome, ingredientes e modo de preparo da receita publicada.
 - O SQLite continua sendo usado como cópia local das receitas do próprio usuário.
 
 ### Perfil
@@ -111,6 +112,7 @@ lib/
 │   │   ├── pages/create_recipe_page.dart
 │   │   ├── pages/my_recipes_page.dart
 │   │   ├── pages/public_recipes_page.dart
+│   │   ├── pages/edit_public_recipe_page.dart
 │   │   ├── pages/recipe_detail_page.dart
 │   │   ├── pages/saved_community_recipes_page.dart
 │   │   ├── pages/saved_recipes_page.dart

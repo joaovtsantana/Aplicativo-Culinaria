@@ -68,6 +68,31 @@ class PublicRecipeRepository {
         .map((item) => PublicRecipe.fromJson(item as Map<String, dynamic>))
         .toList();
   }
+
+  Future<void> update({
+    required String recipeId,
+    required AppUser author,
+    required String title,
+    required String ingredients,
+    required String instructions,
+  }) async {
+    final response = await _client.patch(
+      _endpoint.replace(queryParameters: {'id': 'eq.$recipeId'}),
+      headers: {..._headers, 'Prefer': 'return=minimal'},
+      body: jsonEncode({
+        'author_name': author.name,
+        'author_key': author.email,
+        'title': title.trim(),
+        'ingredients': ingredients.trim(),
+        'instructions': instructions.trim(),
+      }),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw PublicRecipeException(
+        'Unable to update recipe (${response.statusCode}): ${response.body}',
+      );
+    }
+  }
 }
 
 class PublicRecipeException implements Exception {

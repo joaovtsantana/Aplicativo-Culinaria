@@ -8,6 +8,7 @@ import '../../../../repositories/recipe_feedback_repository.dart';
 import '../../../../repositories/saved_community_recipe_repository.dart';
 import '../../../../repositories/user_recipe_repository.dart';
 import 'saved_community_recipes_page.dart';
+import 'edit_public_recipe_page.dart';
 
 class PublicRecipesPage extends StatefulWidget {
   const PublicRecipesPage({this.user, super.key});
@@ -263,6 +264,19 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
     );
   }
 
+  Future<void> _editRecipe() async {
+    final user = widget.user;
+    if (user == null || !_isOwner) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => EditPublicRecipePage(
+          recipe: widget.recipe,
+          user: user,
+        ),
+      ),
+    );
+  }
+
   Widget _buildFeedbackActions() {
     if (!_ownerResolved) {
       return OutlinedButton.icon(
@@ -285,6 +299,11 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
             onPressed: _openFeedback,
             icon: const Icon(Icons.reply),
             label: const Text('Reply to comments'),
+          ),
+          OutlinedButton.icon(
+            onPressed: _editRecipe,
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit recipe'),
           ),
         ],
       );
