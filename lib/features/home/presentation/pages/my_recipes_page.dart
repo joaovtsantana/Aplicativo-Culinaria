@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../../models/app_user.dart';
+import '../../../../models/public_recipe.dart';
 import '../../../../models/user_recipe.dart';
+import '../../../../repositories/public_recipe_repository.dart';
 import '../../../../repositories/user_recipe_repository.dart';
 import 'create_recipe_page.dart';
+import 'edit_user_recipe_page.dart';
 
 class MyRecipesPage extends StatefulWidget {
   const MyRecipesPage({required this.user, super.key});
@@ -16,6 +19,7 @@ class MyRecipesPage extends StatefulWidget {
 
 class _MyRecipesPageState extends State<MyRecipesPage> {
   final _repository = const UserRecipeRepository();
+  final _publicRepository = PublicRecipeRepository();
   var _recipes = const <UserRecipe>[];
   var _isLoading = true;
 
@@ -26,12 +30,48 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
   }
 
   Future<void> _loadRecipes() async {
-    final recipes = await _repository.getAll(userId: widget.user.id);
+    var recipes = await _repository.getAll(userId: widget.user.id);
+    await _syncPublicRecipes(recipes);
+    recipes = await _repository.getAll(userId: widget.user.id);
     if (!mounted) return;
     setState(() {
       _recipes = recipes;
       _isLoading = false;
     });
+  }
+
+  Future<void> _syncPublicRecipes(List<UserRecipe> recipes) async {
+    try {
+      final publicRecipes = await _publicRepository.getAll();
+      for (final recipe in recipes) {
+        if (recipe.publicRecipeId != null) continue;
+
+        PublicRecipe? publicRecipe;
+        for (final candidate in publicRecipes) {
+          if (candidate.authorKey == widget.user.email &&
+              candidate.title == recipe.title &&
+              candidate.ingredients == recipe.ingredients &&
+              candidate.instructions == recipe.instructions) {
+            publicRecipe = candidate;
+            break;
+          }
+        }
+
+        final published =
+            publicRecipe ??
+            await _publicRepository.publish(
+              recipe: recipe,
+              author: widget.user,
+            );
+        await _repository.setPublicRecipeId(
+          userId: widget.user.id,
+          recipeId: recipe.id,
+          publicRecipeId: published.id,
+        );
+      }
+    } on PublicRecipeException {
+      // The local list remains available if Supabase is temporarily offline.
+    }
   }
 
   Future<void> _createRecipe() async {
@@ -47,6 +87,15 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
     setState(() {
       _recipes = _recipes.where((item) => item.id != recipe.id).toList();
     });
+  }
+
+  Future<void> _editRecipe(UserRecipe recipe) async {
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => EditUserRecipePage(recipe: recipe, user: widget.user),
+      ),
+    );
+    if (updated == true) _loadRecipes();
   }
 
   @override
@@ -84,6 +133,7 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
               itemCount: _recipes.length,
               itemBuilder: (_, index) => _UserRecipeCard(
                 recipe: _recipes[index],
+                onEdit: () => _editRecipe(_recipes[index]),
                 onDelete: () => _deleteRecipe(_recipes[index]),
               ),
             ),
@@ -92,9 +142,14 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
 }
 
 class _UserRecipeCard extends StatelessWidget {
-  const _UserRecipeCard({required this.recipe, required this.onDelete});
+  const _UserRecipeCard({
+    required this.recipe,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   final UserRecipe recipe;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
@@ -105,10 +160,20 @@ class _UserRecipeCard extends StatelessWidget {
         leading: const CircleAvatar(child: Icon(Icons.restaurant_menu)),
         title: Text(recipe.title),
         subtitle: const Text('Tap to view ingredients and preparation'),
-        trailing: IconButton(
-          tooltip: 'Delete recipe',
-          onPressed: onDelete,
-          icon: const Icon(Icons.delete_outline),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Edit recipe',
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+            IconButton(
+              tooltip: 'Delete recipe',
+              onPressed: onDelete,
+              icon: const Icon(Icons.delete_outline),
+            ),
+          ],
         ),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [

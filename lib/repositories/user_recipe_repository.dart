@@ -39,6 +39,7 @@ class UserRecipeRepository {
         .map(
           (row) => UserRecipe(
             id: row['id'] as int,
+            publicRecipeId: row['public_recipe_id'] as String?,
             title: row['title'] as String,
             ingredients: row['ingredients'] as String,
             instructions: row['instructions'] as String,
@@ -77,6 +78,40 @@ class UserRecipeRepository {
       where:
           'user_id = ? AND title = ? AND ingredients = ? AND instructions = ?',
       whereArgs: [userId, oldTitle, oldIngredients, oldInstructions],
+    );
+  }
+
+  Future<void> updateById({
+    required int userId,
+    required int recipeId,
+    required String title,
+    required String ingredients,
+    required String instructions,
+  }) async {
+    final db = await LocalDatabase.instance.database;
+    await db.update(
+      'user_recipes',
+      {
+        'title': title.trim(),
+        'ingredients': ingredients.trim(),
+        'instructions': instructions.trim(),
+      },
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [recipeId, userId],
+    );
+  }
+
+  Future<void> setPublicRecipeId({
+    required int userId,
+    required int recipeId,
+    required String publicRecipeId,
+  }) async {
+    final db = await LocalDatabase.instance.database;
+    await db.update(
+      'user_recipes',
+      {'public_recipe_id': publicRecipeId},
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [recipeId, userId],
     );
   }
 }

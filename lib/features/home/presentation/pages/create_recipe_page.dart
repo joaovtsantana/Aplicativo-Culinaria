@@ -41,7 +41,15 @@ class _CreateRecipePageState extends State<CreateRecipePage> {
         ingredients: _ingredientsController.text,
         instructions: _instructionsController.text,
       );
-      await _publicRepository.publish(recipe: recipe, author: widget.user);
+      final publicRecipe = await _publicRepository.publish(
+        recipe: recipe,
+        author: widget.user,
+      );
+      await _repository.setPublicRecipeId(
+        userId: widget.user.id,
+        recipeId: recipe.id,
+        publicRecipeId: publicRecipe.id,
+      );
       if (mounted) Navigator.of(context).pop(true);
     } on PublicRecipeException catch (error) {
       if (mounted) setState(() => _errorMessage = error.message);

@@ -22,7 +22,7 @@ class LocalDatabase {
     final databasePath = path.join(databasesPath, 'recipe_project.db');
     _database = await openDatabase(
       databasePath,
-      version: 7,
+      version: 8,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE users (
@@ -62,6 +62,7 @@ class LocalDatabase {
           CREATE TABLE user_recipes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
+            public_recipe_id TEXT,
             title TEXT NOT NULL,
             ingredients TEXT NOT NULL,
             instructions TEXT NOT NULL,
@@ -158,6 +159,11 @@ class LocalDatabase {
           );
           await db.execute(
             'ALTER TABLE saved_recipes ADD COLUMN servings INTEGER',
+          );
+        }
+        if (oldVersion < 8) {
+          await db.execute(
+            'ALTER TABLE user_recipes ADD COLUMN public_recipe_id TEXT',
           );
         }
       },

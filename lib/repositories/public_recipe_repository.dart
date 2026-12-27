@@ -22,13 +22,13 @@ class PublicRecipeRepository {
   Uri get _endpoint =>
       Uri.parse('${AppConfig.supabaseUrl}/rest/v1/public_recipes');
 
-  Future<void> publish({
+  Future<PublicRecipe> publish({
     required UserRecipe recipe,
     required AppUser author,
   }) async {
     final response = await _client.post(
       _endpoint,
-      headers: {..._headers, 'Prefer': 'return=minimal'},
+      headers: {..._headers, 'Prefer': 'return=representation'},
       body: jsonEncode({
         'author_name': author.name,
         'author_key': author.email,
@@ -43,13 +43,19 @@ class PublicRecipeRepository {
         'Unable to publish recipe (${response.statusCode}): ${response.body}',
       );
     }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List || decoded.isEmpty) {
+      throw const PublicRecipeException(
+        'Supabase did not return the published recipe.',
+      );
+    }
+    return PublicRecipe.fromJson(decoded.first as Map<String, dynamic>);
   }
 
   Future<List<PublicRecipe>> getAll() async {
     final uri = _endpoint.replace(
       queryParameters: {
-        'select':
-            'id,author_name,author_key,title,ingredients,instructions,created_at',
+        'select': 'id,author_name,author_key,title,ingredients,instructions,created_at',
         'is_public': 'eq.true',
         'order': 'created_at.desc',
       },
