@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'dart:io';
+
 import '../../../../models/app_user.dart';
 import '../../../../models/public_recipe.dart';
 import '../../../../models/user_recipe.dart';
 import '../../../../repositories/public_recipe_repository.dart';
+import '../../../../repositories/recipe_image_repository.dart';
 import '../../../../repositories/user_recipe_repository.dart';
 import 'create_recipe_page.dart';
 import 'edit_user_recipe_page.dart';
@@ -21,6 +24,7 @@ class MyRecipesPage extends StatefulWidget {
 class _MyRecipesPageState extends State<MyRecipesPage> {
   final _repository = const UserRecipeRepository();
   final _publicRepository = PublicRecipeRepository();
+  final _imageRepository = RecipeImageRepository();
   var _recipes = const <UserRecipe>[];
   var _isLoading = true;
 
@@ -58,16 +62,32 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
           }
         }
 
+        var imageUrl = recipe.imageUrl;
+        if (imageUrl.isEmpty && recipe.imagePath != null) {
+          imageUrl = await _imageRepository.upload(filePath: recipe.imagePath!);
+        }
         final published =
             publicRecipe ??
             await _publicRepository.publish(
               recipe: recipe,
               author: widget.user,
+              imageUrl: imageUrl,
             );
-        await _repository.setPublicRecipeId(
+        if (publicRecipe != null && imageUrl != publicRecipe.imageUrl) {
+          await _publicRepository.update(
+            recipeId: publicRecipe.id,
+            author: widget.user,
+            title: recipe.title,
+            ingredients: recipe.ingredients,
+            instructions: recipe.instructions,
+            imageUrl: imageUrl,
+          );
+        }
+        await _repository.setPublication(
           userId: widget.user.id,
           recipeId: recipe.id,
           publicRecipeId: published.id,
+          imageUrl: imageUrl,
         );
       }
     } on PublicRecipeException {
@@ -110,6 +130,7 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
       ingredients: recipe.ingredients,
       instructions: recipe.instructions,
       createdAt: recipe.createdAt,
+      imageUrl: recipe.imageUrl,
     );
     await showModalBottomSheet<void>(
       context: context,
@@ -212,6 +233,28 @@ class _UserRecipeCard extends StatelessWidget {
         ),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
+          if (recipe.imagePath != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.file(
+                File(recipe.imagePath!),
+                height: 180,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            )
+          else if (recipe.imageUrl.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                recipe.imageUrl,
+                height: 180,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          if (recipe.imagePath != null || recipe.imageUrl.isNotEmpty)
+            const SizedBox(height: 16),
           const Align(
             alignment: Alignment.centerLeft,
             child: Text(

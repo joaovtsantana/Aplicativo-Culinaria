@@ -2,6 +2,8 @@ class UserRecipe {
   const UserRecipe({
     required this.id,
     this.publicRecipeId,
+    this.imagePath,
+    this.imageUrl = '',
     required this.title,
     required this.ingredients,
     required this.instructions,
@@ -10,6 +12,8 @@ class UserRecipe {
 
   final int id;
   final String? publicRecipeId;
+  final String? imagePath;
+  final String imageUrl;
   final String title;
   final String ingredients;
   final String instructions;

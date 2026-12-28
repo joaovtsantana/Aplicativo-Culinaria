@@ -333,6 +333,17 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
         ),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
+          if (widget.recipe.imageUrl.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                widget.recipe.imageUrl,
+                height: 180,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          if (widget.recipe.imageUrl.isNotEmpty) const SizedBox(height: 16),
           const Align(
             alignment: Alignment.centerLeft,
             child: Text(

@@ -6,12 +6,16 @@ create table if not exists public.public_recipes (
   title text not null,
   ingredients text not null,
   instructions text not null,
+  image_url text not null default '',
   is_public boolean not null default true,
   created_at timestamptz not null default now()
 );
 
 alter table public.public_recipes
 add column if not exists author_key text not null default '';
+
+alter table public.public_recipes
+add column if not exists image_url text not null default '';
 
 alter table public.public_recipes enable row level security;
 
@@ -30,6 +34,45 @@ begin
     execute $policy$create policy "Anyone can read public recipes"
       on public.public_recipes for select to anon, authenticated
       using (is_public = true)$policy$;
+  end if;
+end $$;
+
+insert into storage.buckets (id, name, public)
+values ('recipe-images', 'recipe-images', true)
+on conflict (id) do update set public = true;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname = 'Anyone can read recipe images'
+  ) then
+    execute $policy$create policy "Anyone can read recipe images"
+      on storage.objects for select to anon, authenticated
+      using (bucket_id = 'recipe-images')$policy$;
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname = 'Anyone can upload recipe images'
+  ) then
+    execute $policy$create policy "Anyone can upload recipe images"
+      on storage.objects for insert to anon, authenticated
+      with check (bucket_id = 'recipe-images')$policy$;
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname = 'Anyone can update recipe images'
+  ) then
+    execute $policy$create policy "Anyone can update recipe images"
+      on storage.objects for update to anon, authenticated
+      using (bucket_id = 'recipe-images')
+      with check (bucket_id = 'recipe-images')$policy$;
   end if;
 end $$;
 

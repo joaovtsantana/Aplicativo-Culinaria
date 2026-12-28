@@ -25,6 +25,7 @@ class PublicRecipeRepository {
   Future<PublicRecipe> publish({
     required UserRecipe recipe,
     required AppUser author,
+    String imageUrl = '',
   }) async {
     final response = await _client.post(
       _endpoint,
@@ -35,6 +36,7 @@ class PublicRecipeRepository {
         'title': recipe.title,
         'ingredients': recipe.ingredients,
         'instructions': recipe.instructions,
+        'image_url': imageUrl,
         'is_public': true,
       }),
     );
@@ -55,7 +57,7 @@ class PublicRecipeRepository {
   Future<List<PublicRecipe>> getAll() async {
     final uri = _endpoint.replace(
       queryParameters: {
-        'select': 'id,author_name,author_key,title,ingredients,instructions,created_at',
+        'select': 'id,author_name,author_key,title,ingredients,instructions,image_url,created_at',
         'is_public': 'eq.true',
         'order': 'created_at.desc',
       },
@@ -81,6 +83,7 @@ class PublicRecipeRepository {
     required String title,
     required String ingredients,
     required String instructions,
+    String? imageUrl,
   }) async {
     final response = await _client.patch(
       _endpoint.replace(queryParameters: {'id': 'eq.$recipeId'}),
@@ -91,6 +94,7 @@ class PublicRecipeRepository {
         'title': title.trim(),
         'ingredients': ingredients.trim(),
         'instructions': instructions.trim(),
+        if (imageUrl != null) 'image_url': imageUrl,
       }),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {

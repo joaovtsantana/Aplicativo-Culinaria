@@ -9,6 +9,7 @@ class UserRecipeRepository {
     required String title,
     required String ingredients,
     required String instructions,
+    String? imagePath,
   }) async {
     final db = await LocalDatabase.instance.database;
     final id = await db.insert('user_recipes', {
@@ -16,6 +17,7 @@ class UserRecipeRepository {
       'title': title.trim(),
       'ingredients': ingredients.trim(),
       'instructions': instructions.trim(),
+      'image_path': imagePath,
       'created_at': DateTime.now().toIso8601String(),
     });
     return UserRecipe(
@@ -24,6 +26,7 @@ class UserRecipeRepository {
       ingredients: ingredients.trim(),
       instructions: instructions.trim(),
       createdAt: DateTime.now(),
+      imagePath: imagePath,
     );
   }
 
@@ -40,6 +43,8 @@ class UserRecipeRepository {
           (row) => UserRecipe(
             id: row['id'] as int,
             publicRecipeId: row['public_recipe_id'] as String?,
+            imagePath: row['image_path'] as String?,
+            imageUrl: row['image_url'] as String? ?? '',
             title: row['title'] as String,
             ingredients: row['ingredients'] as String,
             instructions: row['instructions'] as String,
@@ -66,6 +71,8 @@ class UserRecipeRepository {
     required String title,
     required String ingredients,
     required String instructions,
+    String? imagePath,
+    String? imageUrl,
   }) async {
     final db = await LocalDatabase.instance.database;
     await db.update(
@@ -74,6 +81,8 @@ class UserRecipeRepository {
         'title': title.trim(),
         'ingredients': ingredients.trim(),
         'instructions': instructions.trim(),
+        if (imagePath != null) 'image_path': imagePath,
+        if (imageUrl != null) 'image_url': imageUrl,
       },
       where:
           'user_id = ? AND title = ? AND ingredients = ? AND instructions = ?',
@@ -87,6 +96,8 @@ class UserRecipeRepository {
     required String title,
     required String ingredients,
     required String instructions,
+    String? imagePath,
+    String? imageUrl,
   }) async {
     final db = await LocalDatabase.instance.database;
     await db.update(
@@ -95,6 +106,8 @@ class UserRecipeRepository {
         'title': title.trim(),
         'ingredients': ingredients.trim(),
         'instructions': instructions.trim(),
+        if (imagePath != null) 'image_path': imagePath,
+        if (imageUrl != null) 'image_url': imageUrl,
       },
       where: 'id = ? AND user_id = ?',
       whereArgs: [recipeId, userId],
@@ -110,6 +123,21 @@ class UserRecipeRepository {
     await db.update(
       'user_recipes',
       {'public_recipe_id': publicRecipeId},
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [recipeId, userId],
+    );
+  }
+
+  Future<void> setPublication({
+    required int userId,
+    required int recipeId,
+    required String publicRecipeId,
+    required String imageUrl,
+  }) async {
+    final db = await LocalDatabase.instance.database;
+    await db.update(
+      'user_recipes',
+      {'public_recipe_id': publicRecipeId, 'image_url': imageUrl},
       where: 'id = ? AND user_id = ?',
       whereArgs: [recipeId, userId],
     );

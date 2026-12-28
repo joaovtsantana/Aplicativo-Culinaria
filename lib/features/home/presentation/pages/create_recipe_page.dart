@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../../../models/app_user.dart';
 import '../../../../repositories/public_recipe_repository.dart';
+import '../../../../repositories/recipe_image_repository.dart';
 import '../../../../repositories/user_recipe_repository.dart';
+import '../widgets/recipe_image_picker.dart';
 
 class CreateRecipePage extends StatefulWidget {
   const CreateRecipePage({required this.user, super.key});
@@ -20,7 +24,9 @@ class _CreateRecipePageState extends State<CreateRecipePage> {
   final _instructionsController = TextEditingController();
   final _repository = const UserRecipeRepository();
   final _publicRepository = PublicRecipeRepository();
+  final _imageRepository = RecipeImageRepository();
   var _isSaving = false;
+  String? _imagePath;
   String? _errorMessage;
 
   @override
@@ -40,22 +46,35 @@ class _CreateRecipePageState extends State<CreateRecipePage> {
         title: _titleController.text,
         ingredients: _ingredientsController.text,
         instructions: _instructionsController.text,
+        imagePath: _imagePath,
       );
+      final imageUrl = _imagePath == null
+          ? ''
+          : await _imageRepository.upload(filePath: _imagePath!);
       final publicRecipe = await _publicRepository.publish(
         recipe: recipe,
         author: widget.user,
+        imageUrl: imageUrl,
       );
-      await _repository.setPublicRecipeId(
+      await _repository.setPublication(
         userId: widget.user.id,
         recipeId: recipe.id,
         publicRecipeId: publicRecipe.id,
+        imageUrl: imageUrl,
       );
       if (mounted) Navigator.of(context).pop(true);
     } on PublicRecipeException catch (error) {
       if (mounted) setState(() => _errorMessage = error.message);
+    } on RecipeImageException catch (error) {
+      if (mounted) setState(() => _errorMessage = error.message);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  Future<void> _pickImage() async {
+    final path = await showRecipeImagePicker(context);
+    if (path != null && mounted) setState(() => _imagePath = path);
   }
 
   @override
@@ -108,6 +127,26 @@ class _CreateRecipePageState extends State<CreateRecipePage> {
                   ? 'Add the preparation method.'
                   : null,
             ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _isSaving ? null : _pickImage,
+              icon: const Icon(Icons.image_outlined),
+              label: Text(
+                _imagePath == null ? 'Add recipe image' : 'Change image',
+              ),
+            ),
+            if (_imagePath != null) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.file(
+                  File(_imagePath!),
+                  height: 180,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             if (_errorMessage != null) ...[
               Text(

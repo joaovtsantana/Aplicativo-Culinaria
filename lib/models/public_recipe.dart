@@ -7,6 +7,7 @@ class PublicRecipe {
     required this.ingredients,
     required this.instructions,
     required this.createdAt,
+    this.imageUrl = '',
   });
 
   final String id;
@@ -16,6 +17,7 @@ class PublicRecipe {
   final String ingredients;
   final String instructions;
   final DateTime createdAt;
+  final String imageUrl;
 
   factory PublicRecipe.fromJson(Map<String, dynamic> json) {
     return PublicRecipe(
@@ -26,6 +28,7 @@ class PublicRecipe {
       ingredients: json['ingredients'] as String,
       instructions: json['instructions'] as String,
       createdAt: DateTime.parse(json['created_at'] as String),
+      imageUrl: json['image_url'] as String? ?? '',
     );
   }
 }
