@@ -125,6 +125,7 @@ class _AuthPageState extends State<AuthPage> {
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(labelText: 'Email'),
                       validator: (value) =>
                           value == null || !value.contains('@')
@@ -135,10 +136,14 @@ class _AuthPageState extends State<AuthPage> {
                     TextFormField(
                       controller: _passwordController,
                       obscureText: true,
+                      textInputAction: TextInputAction.done,
                       decoration: const InputDecoration(labelText: 'Password'),
                       validator: (value) => value == null || value.length < 6
                           ? 'Use at least 6 characters.'
                           : null,
+                      onFieldSubmitted: (_) {
+                        if (!_isLoading) _submit();
+                      },
                     ),
                     if (!_isRegistering)
                       CheckboxListTile(
@@ -146,9 +151,8 @@ class _AuthPageState extends State<AuthPage> {
                         value: _rememberMe,
                         onChanged: _isLoading
                             ? null
-                            : (value) => setState(
-                                  () => _rememberMe = value ?? false,
-                                ),
+                            : (value) =>
+                                  setState(() => _rememberMe = value ?? false),
                         title: const Text('Remember my access'),
                         controlAffinity: ListTileControlAffinity.leading,
                       ),
