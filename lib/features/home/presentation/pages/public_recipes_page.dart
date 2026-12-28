@@ -255,7 +255,7 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _RecipeFeedbackSheet(
+      builder: (_) => RecipeFeedbackSheet(
         recipe: widget.recipe,
         user: user,
         isOwner: _isOwner,
@@ -269,10 +269,7 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
     if (user == null || !_isOwner) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => EditPublicRecipePage(
-          recipe: widget.recipe,
-          user: user,
-        ),
+        builder: (_) => EditPublicRecipePage(recipe: widget.recipe, user: user),
       ),
     );
   }
@@ -372,8 +369,8 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
   }
 }
 
-class _RecipeFeedbackSheet extends StatefulWidget {
-  const _RecipeFeedbackSheet({
+class RecipeFeedbackSheet extends StatefulWidget {
+  const RecipeFeedbackSheet({
     required this.recipe,
     required this.user,
     required this.isOwner,
@@ -386,10 +383,10 @@ class _RecipeFeedbackSheet extends StatefulWidget {
   final bool ownerReplyOnly;
 
   @override
-  State<_RecipeFeedbackSheet> createState() => _RecipeFeedbackSheetState();
+  State<RecipeFeedbackSheet> createState() => _RecipeFeedbackSheetState();
 }
 
-class _RecipeFeedbackSheetState extends State<_RecipeFeedbackSheet> {
+class _RecipeFeedbackSheetState extends State<RecipeFeedbackSheet> {
   final _repository = RecipeFeedbackRepository();
   final _commentController = TextEditingController();
   var _rating = 0;

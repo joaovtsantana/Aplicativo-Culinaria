@@ -7,6 +7,7 @@ import '../../../../repositories/public_recipe_repository.dart';
 import '../../../../repositories/user_recipe_repository.dart';
 import 'create_recipe_page.dart';
 import 'edit_user_recipe_page.dart';
+import 'public_recipes_page.dart';
 
 class MyRecipesPage extends StatefulWidget {
   const MyRecipesPage({required this.user, super.key});
@@ -98,6 +99,30 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
     if (updated == true) _loadRecipes();
   }
 
+  Future<void> _replyToComments(UserRecipe recipe) async {
+    final publicRecipeId = recipe.publicRecipeId;
+    if (publicRecipeId == null) return;
+    final publicRecipe = PublicRecipe(
+      id: publicRecipeId,
+      authorKey: widget.user.email,
+      authorName: widget.user.name,
+      title: recipe.title,
+      ingredients: recipe.ingredients,
+      instructions: recipe.instructions,
+      createdAt: recipe.createdAt,
+    );
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => RecipeFeedbackSheet(
+        recipe: publicRecipe,
+        user: widget.user,
+        isOwner: true,
+        ownerReplyOnly: true,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -134,6 +159,9 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
               itemBuilder: (_, index) => _UserRecipeCard(
                 recipe: _recipes[index],
                 onEdit: () => _editRecipe(_recipes[index]),
+                onReply: _recipes[index].publicRecipeId == null
+                    ? null
+                    : () => _replyToComments(_recipes[index]),
                 onDelete: () => _deleteRecipe(_recipes[index]),
               ),
             ),
@@ -145,11 +173,13 @@ class _UserRecipeCard extends StatelessWidget {
   const _UserRecipeCard({
     required this.recipe,
     required this.onEdit,
+    required this.onReply,
     required this.onDelete,
   });
 
   final UserRecipe recipe;
   final VoidCallback onEdit;
+  final VoidCallback? onReply;
   final VoidCallback onDelete;
 
   @override
@@ -167,6 +197,11 @@ class _UserRecipeCard extends StatelessWidget {
               tooltip: 'Edit recipe',
               onPressed: onEdit,
               icon: const Icon(Icons.edit_outlined),
+            ),
+            IconButton(
+              tooltip: 'Reply to comments',
+              onPressed: onReply,
+              icon: const Icon(Icons.reply_outlined),
             ),
             IconButton(
               tooltip: 'Delete recipe',
