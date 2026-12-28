@@ -3,20 +3,24 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../../models/app_user.dart';
+import '../../../../models/public_recipe.dart';
 import '../../../../models/user_recipe.dart';
 import '../../../../repositories/public_recipe_repository.dart';
 import '../../../../repositories/recipe_image_repository.dart';
 import '../../../../repositories/user_recipe_repository.dart';
 import '../widgets/recipe_image_picker.dart';
 
+/// Shared editor for a local recipe and its public community publication.
 class EditUserRecipePage extends StatefulWidget {
   const EditUserRecipePage({
-    required this.recipe,
+    this.recipe,
+    this.publicRecipe,
     required this.user,
     super.key,
-  });
+  }) : assert((recipe == null) != (publicRecipe == null));
 
-  final UserRecipe recipe;
+  final UserRecipe? recipe;
+  final PublicRecipe? publicRecipe;
   final AppUser user;
 
   @override
@@ -35,13 +39,23 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
   String? _imagePath;
   String? _errorMessage;
 
+  String get _initialTitle =>
+      widget.recipe?.title ?? widget.publicRecipe!.title;
+  String get _initialIngredients =>
+      widget.recipe?.ingredients ?? widget.publicRecipe!.ingredients;
+  String get _initialInstructions =>
+      widget.recipe?.instructions ?? widget.publicRecipe!.instructions;
+  String get _initialImageUrl =>
+      widget.recipe?.imageUrl ?? widget.publicRecipe!.imageUrl;
+  String? get _initialImagePath => widget.recipe?.imagePath;
+
   @override
   void initState() {
     super.initState();
-    _titleController.text = widget.recipe.title;
-    _ingredientsController.text = widget.recipe.ingredients;
-    _instructionsController.text = widget.recipe.instructions;
-    _imagePath = widget.recipe.imagePath;
+    _titleController.text = _initialTitle;
+    _ingredientsController.text = _initialIngredients;
+    _instructionsController.text = _initialInstructions;
+    _imagePath = _initialImagePath;
   }
 
   @override
@@ -63,28 +77,48 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
       final title = _titleController.text.trim();
       final ingredients = _ingredientsController.text.trim();
       final instructions = _instructionsController.text.trim();
-      final imageUrl =
-          _imagePath == null || _imagePath == widget.recipe.imagePath
-          ? widget.recipe.imageUrl
-          : await _imageRepository.upload(filePath: _imagePath!);
+      final imageChanged = _imagePath != _initialImagePath;
+      final imageUrl = imageChanged && _imagePath != null
+          ? await _imageRepository.upload(filePath: _imagePath!)
+          : _initialImageUrl;
 
-      await _localRepository.updateById(
-        userId: widget.user.id,
-        recipeId: widget.recipe.id,
-        title: title,
-        ingredients: ingredients,
-        instructions: instructions,
-        imagePath: _imagePath,
-        imageUrl: imageUrl,
-      );
-
-      if (widget.recipe.publicRecipeId != null) {
+      final localRecipe = widget.recipe;
+      final publicRecipe = widget.publicRecipe;
+      if (localRecipe != null) {
+        await _localRepository.updateById(
+          userId: widget.user.id,
+          recipeId: localRecipe.id,
+          title: title,
+          ingredients: ingredients,
+          instructions: instructions,
+          imagePath: imageChanged ? _imagePath : null,
+          imageUrl: imageUrl,
+        );
+        if (localRecipe.publicRecipeId != null) {
+          await _publicRepository.update(
+            recipeId: localRecipe.publicRecipeId!,
+            author: widget.user,
+            title: title,
+            ingredients: ingredients,
+            instructions: instructions,
+            imageUrl: imageUrl,
+          );
+        }
+      } else {
         await _publicRepository.update(
-          recipeId: widget.recipe.publicRecipeId!,
+          recipeId: publicRecipe!.id,
           author: widget.user,
           title: title,
           ingredients: ingredients,
           instructions: instructions,
+          imageUrl: imageUrl,
+        );
+        await _updateMatchingLocalCopy(
+          publicRecipe,
+          title: title,
+          ingredients: ingredients,
+          instructions: instructions,
+          imageChanged: imageChanged,
           imageUrl: imageUrl,
         );
       }
@@ -96,6 +130,37 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  Future<void> _updateMatchingLocalCopy(
+    PublicRecipe publicRecipe, {
+    required String title,
+    required String ingredients,
+    required String instructions,
+    required bool imageChanged,
+    required String imageUrl,
+  }) async {
+    final localRecipes = await _localRepository.getAll(userId: widget.user.id);
+    UserRecipe? localRecipe;
+    for (final candidate in localRecipes) {
+      if (candidate.publicRecipeId == publicRecipe.id ||
+          (candidate.title == publicRecipe.title &&
+              candidate.ingredients == publicRecipe.ingredients &&
+              candidate.instructions == publicRecipe.instructions)) {
+        localRecipe = candidate;
+        break;
+      }
+    }
+    if (localRecipe == null) return;
+    await _localRepository.updateById(
+      userId: widget.user.id,
+      recipeId: localRecipe.id,
+      title: title,
+      ingredients: ingredients,
+      instructions: instructions,
+      imagePath: imageChanged ? _imagePath : null,
+      imageUrl: imageUrl,
+    );
   }
 
   Future<void> _pickImage() async {
@@ -159,6 +224,17 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
                 borderRadius: BorderRadius.circular(12),
                 child: Image.file(
                   File(_imagePath!),
+                  height: 180,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ] else if (_initialImageUrl.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  _initialImageUrl,
                   height: 180,
                   width: double.infinity,
                   fit: BoxFit.cover,
