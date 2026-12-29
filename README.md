@@ -67,6 +67,8 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 ### Comunidade online
 
 - Tela **Community recipes** para visualizar receitas públicas de todos os usuários.
+- Aba **Users** para pesquisar usuários por username e filtrar suas receitas.
+- A aba **Users** usa a tabela `public_profiles` do Supabase e não exibe autores antigos sem perfil sincronizado.
 - Busca local de receitas da comunidade pelo nome.
 - Publicação online usando a API REST do Supabase.
 - Leitura pública das receitas marcadas como públicas.
@@ -82,7 +84,12 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 ### Perfil
 
 - Ícone de perfil no topo da tela inicial.
+- Avatar do usuário com upload de foto pelo aplicativo Fotos no macOS.
 - Exibição do nome e do e-mail do usuário.
+- Username obrigatório e único no cadastro.
+- Usernames aleatórios são gerados automaticamente para contas locais antigas.
+- Contador de receitas próprias vinculadas ao usuário.
+- Lista das receitas criadas pelo usuário dentro do perfil.
 - Troca de senha pelo perfil.
 - A troca exige a senha atual, uma nova senha com pelo menos 6 caracteres e confirmação da nova senha.
 - Mensagens de sucesso e erro durante a troca de senha.

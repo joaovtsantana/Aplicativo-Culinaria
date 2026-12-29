@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../models/app_user.dart';
 import '../../../../models/public_recipe.dart';
+import '../../../../models/public_profile.dart';
 import '../../../../models/recipe_comment.dart';
 import '../../../../repositories/public_recipe_repository.dart';
+import '../../../../repositories/profile_repository.dart';
 import '../../../../repositories/recipe_feedback_repository.dart';
 import '../../../../repositories/saved_community_recipe_repository.dart';
 import '../../../../repositories/user_recipe_repository.dart';
@@ -19,39 +21,62 @@ class PublicRecipesPage extends StatefulWidget {
   State<PublicRecipesPage> createState() => _PublicRecipesPageState();
 }
 
-class _PublicRecipesPageState extends State<PublicRecipesPage> {
+class _PublicRecipesPageState extends State<PublicRecipesPage>
+    with SingleTickerProviderStateMixin {
   final _repository = PublicRecipeRepository();
   final _filterController = TextEditingController();
+  final _userFilterController = TextEditingController();
+  final _profileRepository = ProfileRepository();
+  late final TabController _tabController;
   var _recipes = const <PublicRecipe>[];
+  var _profiles = const <PublicProfile>[];
   var _isLoading = true;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _loadRecipes();
+  }
 
   List<PublicRecipe> get _filteredRecipes {
     final filter = _filterController.text.trim().toLowerCase();
     if (filter.isEmpty) return _recipes;
     return _recipes
-        .where((recipe) => recipe.title.toLowerCase().contains(filter))
+        .where(
+          (recipe) =>
+              recipe.title.toLowerCase().contains(filter) ||
+              recipe.authorUsername.toLowerCase().contains(filter) ||
+              recipe.authorKey.toLowerCase().contains(filter),
+        )
         .toList();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _loadRecipes();
   }
 
   @override
   void dispose() {
     _filterController.dispose();
+    _userFilterController.dispose();
+    _tabController.dispose();
     super.dispose();
   }
 
   Future<void> _loadRecipes() async {
     try {
       final recipes = await _repository.getAll();
+      List<PublicProfile> profiles = const [];
+      try {
+        profiles = await _profileRepository.getAll();
+      } on ProfileException {
+        // Recipes remain available until the profiles table is configured.
+      }
       if (!mounted) return;
       setState(() {
         _recipes = recipes;
+        _profiles = profiles;
         _isLoading = false;
       });
     } on PublicRecipeException catch (error) {
@@ -71,12 +96,33 @@ class _PublicRecipesPageState extends State<PublicRecipesPage> {
     );
   }
 
+  String _usernameFor(PublicRecipe recipe) {
+    if (recipe.authorUsername.isNotEmpty) return recipe.authorUsername;
+    return recipe.authorKey.split('@').first;
+  }
+
+  List<PublicProfile> get _filteredUsers {
+    final filter = _userFilterController.text.trim().toLowerCase();
+    final users = _profiles;
+    if (filter.isEmpty) return users;
+    return users.where((profile) {
+      return profile.username.toLowerCase().contains(filter) ||
+          profile.displayName.toLowerCase().contains(filter);
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final filteredRecipes = _filteredRecipes;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Community recipes'),
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: 'Recipes', icon: Icon(Icons.restaurant_menu)),
+            Tab(text: 'Users', icon: Icon(Icons.people_outline)),
+          ],
+        ),
         actions: [
           if (widget.user != null)
             IconButton(
@@ -90,56 +136,108 @@ class _PublicRecipesPageState extends State<PublicRecipesPage> {
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
           ? Center(child: Text(_errorMessage!, textAlign: TextAlign.center))
-          : Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                  child: TextField(
-                    controller: _filterController,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      labelText: 'Search community recipes by name',
-                      hintText: 'E.g. chocolate cake',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _filterController.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Clear search',
-                              onPressed: () {
-                                _filterController.clear();
-                                setState(() {});
-                              },
-                              icon: const Icon(Icons.clear),
-                            ),
+          : TabBarView(
+              controller: _tabController,
+              children: [_buildRecipesTab(), _buildUsersTab()],
+            ),
+    );
+  }
+
+  Widget _buildRecipesTab() {
+    final filteredRecipes = _filteredRecipes;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          child: TextField(
+            controller: _filterController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Search community recipes by name or user',
+              hintText: 'E.g. chocolate cake or joao_1234',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _filterController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        _filterController.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.clear),
                     ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: _recipes.isEmpty
+              ? const Center(child: Text('No public recipes yet.'))
+              : filteredRecipes.isEmpty
+              ? const Center(
+                  child: Text('No community recipe matches this search.'),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  itemCount: filteredRecipes.length,
+                  itemBuilder: (_, index) => CommunityRecipeCard(
+                    recipe: filteredRecipes[index],
+                    user: widget.user,
                   ),
                 ),
-                Expanded(
-                  child: _recipes.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No public recipes yet.',
-                            textAlign: TextAlign.center,
-                          ),
-                        )
-                      : filteredRecipes.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No community recipe matches this name.',
-                            textAlign: TextAlign.center,
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                          itemCount: filteredRecipes.length,
-                          itemBuilder: (_, index) => CommunityRecipeCard(
-                            recipe: filteredRecipes[index],
-                            user: widget.user,
-                          ),
-                        ),
-                ),
-              ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildUsersTab() {
+    final users = _filteredUsers;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          child: TextField(
+            controller: _userFilterController,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Search users by username',
+              hintText: 'E.g. joao_1234',
+              prefixIcon: Icon(Icons.person_search_outlined),
             ),
+          ),
+        ),
+        Expanded(
+          child: users.isEmpty
+              ? const Center(child: Text('No users found.'))
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  itemCount: users.length,
+                  itemBuilder: (_, index) {
+                    final profile = users[index];
+                    final username = profile.username;
+                    final count = _recipes
+                        .where((item) => _usernameFor(item) == username)
+                        .length;
+                    return Card(
+                      child: ListTile(
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.person_outline),
+                        ),
+                        title: Text('@$username'),
+                        subtitle: Text(
+                          '${profile.displayName} · $count recipes',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          _filterController.text = username;
+                          _tabController.animateTo(0);
+                          setState(() {});
+                        },
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
@@ -319,7 +417,11 @@ class _CommunityRecipeCardState extends State<CommunityRecipeCard> {
       child: ExpansionTile(
         leading: const CircleAvatar(child: Icon(Icons.public)),
         title: Text(widget.recipe.title),
-        subtitle: Text('By ${widget.recipe.authorName}'),
+        subtitle: Text(
+          widget.recipe.authorUsername.isEmpty
+              ? 'By ${widget.recipe.authorName}'
+              : 'By ${widget.recipe.authorName} (@${widget.recipe.authorUsername})',
+        ),
         trailing: IconButton(
           tooltip: _isSaved ? 'Remove saved recipe' : 'Save recipe',
           onPressed: _isUpdating ? null : _toggleSaved,

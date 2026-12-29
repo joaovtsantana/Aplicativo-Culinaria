@@ -33,6 +33,7 @@ class PublicRecipeRepository {
       body: jsonEncode({
         'author_name': author.name,
         'author_key': author.email,
+        'author_username': author.username,
         'title': recipe.title,
         'ingredients': recipe.ingredients,
         'instructions': recipe.instructions,
@@ -57,7 +58,7 @@ class PublicRecipeRepository {
   Future<List<PublicRecipe>> getAll() async {
     final uri = _endpoint.replace(
       queryParameters: {
-        'select': 'id,author_name,author_key,title,ingredients,instructions,image_url,created_at',
+        'select': 'id,author_name,author_username,author_key,title,ingredients,instructions,image_url,created_at',
         'is_public': 'eq.true',
         'order': 'created_at.desc',
       },
@@ -91,6 +92,7 @@ class PublicRecipeRepository {
       body: jsonEncode({
         'author_name': author.name,
         'author_key': author.email,
+        'author_username': author.username,
         'title': title.trim(),
         'ingredients': ingredients.trim(),
         'instructions': instructions.trim(),

@@ -5,6 +5,7 @@ import '../../../../services/spoonacular_service.dart';
 import '../../../../models/recipe.dart';
 import '../../../../models/app_user.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
+import '../../../../repositories/profile_repository.dart';
 import 'create_recipe_page.dart';
 import 'my_recipes_page.dart';
 import 'public_recipes_page.dart';
@@ -32,6 +33,22 @@ class _HomePageState extends State<HomePage> {
   var _isLoading = false;
   var _hasSearched = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncPublicProfile();
+  }
+
+  Future<void> _syncPublicProfile() async {
+    final user = widget.user;
+    if (user == null) return;
+    try {
+      await ProfileRepository().sync(user);
+    } on ProfileException {
+      // Profile sync should not prevent the local app from opening offline.
+    }
+  }
 
   @override
   void dispose() {

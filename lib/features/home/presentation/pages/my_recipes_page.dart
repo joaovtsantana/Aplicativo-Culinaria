@@ -49,7 +49,17 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
     try {
       final publicRecipes = await _publicRepository.getAll();
       for (final recipe in recipes) {
-        if (recipe.publicRecipeId != null) continue;
+        if (recipe.publicRecipeId != null) {
+          await _publicRepository.update(
+            recipeId: recipe.publicRecipeId!,
+            author: widget.user,
+            title: recipe.title,
+            ingredients: recipe.ingredients,
+            instructions: recipe.instructions,
+            imageUrl: recipe.imageUrl,
+          );
+          continue;
+        }
 
         PublicRecipe? publicRecipe;
         for (final candidate in publicRecipes) {
@@ -73,7 +83,9 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
               author: widget.user,
               imageUrl: imageUrl,
             );
-        if (publicRecipe != null && imageUrl != publicRecipe.imageUrl) {
+        if (publicRecipe != null &&
+            (imageUrl != publicRecipe.imageUrl ||
+                publicRecipe.authorUsername != widget.user.username)) {
           await _publicRepository.update(
             recipeId: publicRecipe.id,
             author: widget.user,

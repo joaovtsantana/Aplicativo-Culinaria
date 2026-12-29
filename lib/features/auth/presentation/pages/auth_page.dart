@@ -16,6 +16,7 @@ class AuthPage extends StatefulWidget {
 class _AuthPageState extends State<AuthPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   var _isRegistering = false;
@@ -48,6 +49,7 @@ class _AuthPageState extends State<AuthPage> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -65,6 +67,7 @@ class _AuthPageState extends State<AuthPage> {
       if (_isRegistering) {
         user = await widget.authRepository.register(
           name: _nameController.text,
+          username: _usernameController.text,
           email: _emailController.text,
           password: _passwordController.text,
           rememberMe: _rememberMe,
@@ -119,6 +122,24 @@ class _AuthPageState extends State<AuthPage> {
                             value == null || value.trim().isEmpty
                             ? 'Enter your name.'
                             : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _usernameController,
+                        decoration: const InputDecoration(
+                          labelText: 'Username',
+                          hintText: 'e.g. joao_1234',
+                        ),
+                        validator: (value) {
+                          final username = value?.trim() ?? '';
+                          if (username.length < 3 || username.length > 20) {
+                            return 'Use 3 to 20 characters.';
+                          }
+                          if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(username)) {
+                            return 'Use only letters, numbers and underscore.';
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 12),
                     ],

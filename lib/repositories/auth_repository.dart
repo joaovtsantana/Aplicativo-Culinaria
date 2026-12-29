@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
@@ -11,12 +12,23 @@ class AuthRepository {
 
   Future<AppUser> register({
     required String name,
+    required String username,
     required String email,
     required String password,
     bool rememberMe = true,
   }) async {
     final db = await LocalDatabase.instance.database;
     final normalizedEmail = email.trim().toLowerCase();
+    final normalizedUsername = username.trim().toLowerCase();
+    final existingUsername = await db.query(
+      'users',
+      where: 'username = ?',
+      whereArgs: [normalizedUsername],
+      limit: 1,
+    );
+    if (existingUsername.isNotEmpty) {
+      throw const AuthException('This username is already in use.');
+    }
     final existing = await db.query(
       'users',
       where: 'email = ?',
@@ -30,11 +42,17 @@ class AuthRepository {
     final id = await db.insert('users', {
       'name': name.trim(),
       'email': normalizedEmail,
+      'username': normalizedUsername,
       'password_hash': _hashPassword(password),
       'created_at': DateTime.now().toIso8601String(),
     });
 
-    final user = AppUser(id: id, name: name.trim(), email: normalizedEmail);
+    final user = AppUser(
+      id: id,
+      name: name.trim(),
+      email: normalizedEmail,
+      username: normalizedUsername,
+    );
     if (rememberMe) {
       await _saveSession(user: user, passwordHash: _hashPassword(password));
     } else {
@@ -124,6 +142,19 @@ class AuthRepository {
     );
   }
 
+  Future<void> updateProfileImagePath({
+    required int userId,
+    required String imagePath,
+  }) async {
+    final db = await LocalDatabase.instance.database;
+    await db.update(
+      'users',
+      {'profile_image_path': imagePath},
+      where: 'id = ?',
+      whereArgs: [userId],
+    );
+  }
+
   Future<void> _saveSession({
     required AppUser user,
     required String passwordHash,
@@ -139,6 +170,16 @@ class AuthRepository {
 
   String _hashPassword(String password) {
     return sha256.convert(utf8.encode(password)).toString();
+  }
+
+  String generateUsername(String name) {
+    final base = name
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    final suffix = Random.secure().nextInt(9000) + 1000;
+    return '${base.isEmpty ? 'user' : base}_$suffix';
   }
 }
 
