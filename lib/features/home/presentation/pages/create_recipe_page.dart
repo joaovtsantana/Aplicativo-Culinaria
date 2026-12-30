@@ -26,6 +26,7 @@ class _CreateRecipePageState extends State<CreateRecipePage> {
   final _publicRepository = PublicRecipeRepository();
   final _imageRepository = RecipeImageRepository();
   var _isSaving = false;
+  var _isPublic = true;
   String? _imagePath;
   String? _errorMessage;
 
@@ -47,7 +48,12 @@ class _CreateRecipePageState extends State<CreateRecipePage> {
         ingredients: _ingredientsController.text,
         instructions: _instructionsController.text,
         imagePath: _imagePath,
+        isPublic: _isPublic,
       );
+      if (!_isPublic) {
+        if (mounted) Navigator.of(context).pop(true);
+        return;
+      }
       final imageUrl = _imagePath == null
           ? ''
           : await _imageRepository.upload(filePath: _imagePath!);
@@ -128,6 +134,20 @@ class _CreateRecipePageState extends State<CreateRecipePage> {
                   : null,
             ),
             const SizedBox(height: 16),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              value: _isPublic,
+              onChanged: _isSaving
+                  ? null
+                  : (value) => setState(() => _isPublic = value),
+              title: const Text('Publish to community'),
+              subtitle: Text(
+                _isPublic
+                    ? 'Other users will be able to see this recipe.'
+                    : 'This recipe will remain private in My recipes.',
+              ),
+            ),
+            const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _isSaving ? null : _pickImage,
               icon: const Icon(Icons.image_outlined),

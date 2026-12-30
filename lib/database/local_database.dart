@@ -22,7 +22,7 @@ class LocalDatabase {
     final databasePath = path.join(databasesPath, 'recipe_project.db');
     _database = await openDatabase(
       databasePath,
-      version: 11,
+      version: 12,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE users (
@@ -67,6 +67,7 @@ class LocalDatabase {
             public_recipe_id TEXT,
             image_path TEXT,
             image_url TEXT NOT NULL DEFAULT '',
+            is_public INTEGER NOT NULL DEFAULT 1,
             title TEXT NOT NULL,
             ingredients TEXT NOT NULL,
             instructions TEXT NOT NULL,
@@ -187,6 +188,11 @@ class LocalDatabase {
           await db.execute('ALTER TABLE users ADD COLUMN username TEXT');
           await db.execute(
             "UPDATE users SET username = 'user_' || lower(substr(hex(randomblob(4)), 1, 8)) WHERE username IS NULL OR username = ''",
+          );
+        }
+        if (oldVersion < 12) {
+          await db.execute(
+            'ALTER TABLE user_recipes ADD COLUMN is_public INTEGER NOT NULL DEFAULT 1',
           );
         }
       },

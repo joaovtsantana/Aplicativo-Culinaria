@@ -52,6 +52,7 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 
 - Botão **Create your own recipe** na tela inicial.
 - Cadastro de nome, ingredientes e modo de preparo.
+- Escolha se a receita será pública ou privada.
 - Seleção de imagem na criação e edição da receita.
 - Tela de seleção com as opções **Photos / Gallery** e **Documents**.
 - Imagens próprias são enviadas ao Storage do Supabase e ficam disponíveis na comunidade.
@@ -62,6 +63,7 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 - Exclusão de receitas próprias.
 - Dados persistidos localmente e vinculados ao usuário atual.
 - Ao criar uma receita, ela também é publicada no Supabase para aparecer na comunidade.
+- Receitas privadas permanecem em **My recipes** e não aparecem na comunidade.
 - Cada receita própria mantém o ID da publicação no Supabase, garantindo que edições atualizem a receita correta.
 
 ### Comunidade online

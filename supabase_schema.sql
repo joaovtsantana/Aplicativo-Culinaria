@@ -150,7 +150,19 @@ begin
   ) then
     execute $policy$create policy "Anyone can update public recipes"
       on public.public_recipes for update to anon, authenticated
-      using (true) with check (is_public = true)$policy$;
+      using (true) with check (true)$policy$;
+  end if;
+end $$;
+
+do $$
+begin
+  if exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'public_recipes'
+      and policyname = 'Anyone can update public recipes'
+  ) then
+    execute 'alter policy "Anyone can update public recipes" on public.public_recipes using (true) with check (true)';
   end if;
 end $$;
 

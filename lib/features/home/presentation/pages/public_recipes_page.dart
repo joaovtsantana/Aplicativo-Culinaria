@@ -11,6 +11,7 @@ import '../../../../repositories/saved_community_recipe_repository.dart';
 import '../../../../repositories/user_recipe_repository.dart';
 import 'saved_community_recipes_page.dart';
 import 'edit_public_recipe_page.dart';
+import 'public_profile_detail_page.dart';
 
 class PublicRecipesPage extends StatefulWidget {
   const PublicRecipesPage({this.user, super.key});
@@ -94,11 +95,6 @@ class _PublicRecipesPageState extends State<PublicRecipesPage>
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => SavedCommunityRecipesPage(user: user)),
     );
-  }
-
-  String _usernameFor(PublicRecipe recipe) {
-    if (recipe.authorUsername.isNotEmpty) return recipe.authorUsername;
-    return recipe.authorKey.split('@').first;
   }
 
   List<PublicProfile> get _filteredUsers {
@@ -214,8 +210,15 @@ class _PublicRecipesPageState extends State<PublicRecipesPage>
                   itemBuilder: (_, index) {
                     final profile = users[index];
                     final username = profile.username;
+                    final isCurrentUser = profile.email == widget.user?.email;
                     final count = _recipes
-                        .where((item) => _usernameFor(item) == username)
+                        .where(
+                          (item) =>
+                              item.authorUsername == username ||
+                              item.authorKey == profile.email ||
+                              (item.authorUsername.isEmpty &&
+                                  item.authorKey.split('@').first == username),
+                        )
                         .length;
                     return Card(
                       child: ListTile(
@@ -224,14 +227,35 @@ class _PublicRecipesPageState extends State<PublicRecipesPage>
                         ),
                         title: Text('@$username'),
                         subtitle: Text(
-                          '${profile.displayName} · $count recipes',
+                          isCurrentUser
+                              ? 'Your profile · $count recipes'
+                              : '${profile.displayName} · $count recipes',
                         ),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () {
-                          _filterController.text = username;
-                          _tabController.animateTo(0);
-                          setState(() {});
-                        },
+                        enabled: !isCurrentUser,
+                        onTap: isCurrentUser
+                            ? null
+                            : () {
+                                final recipes = _recipes
+                                    .where(
+                                      (item) =>
+                                          item.authorUsername ==
+                                              profile.username ||
+                                          item.authorKey == profile.email ||
+                                          (item.authorUsername.isEmpty &&
+                                              item.authorKey.split('@').first ==
+                                                  profile.username),
+                                    )
+                                    .toList();
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => PublicProfileDetailPage(
+                                      profile: profile,
+                                      recipes: recipes,
+                                    ),
+                                  ),
+                                );
+                              },
                       ),
                     );
                   },

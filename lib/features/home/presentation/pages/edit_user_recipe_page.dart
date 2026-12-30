@@ -36,6 +36,7 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
   final _publicRepository = PublicRecipeRepository();
   final _imageRepository = RecipeImageRepository();
   var _isSaving = false;
+  var _isPublic = true;
   String? _imagePath;
   String? _errorMessage;
 
@@ -56,6 +57,7 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
     _ingredientsController.text = _initialIngredients;
     _instructionsController.text = _initialInstructions;
     _imagePath = _initialImagePath;
+    _isPublic = widget.recipe?.isPublic ?? true;
   }
 
   @override
@@ -93,6 +95,7 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
           instructions: instructions,
           imagePath: imageChanged ? _imagePath : null,
           imageUrl: imageUrl,
+          isPublic: _isPublic,
         );
         if (localRecipe.publicRecipeId != null) {
           await _publicRepository.update(
@@ -102,6 +105,7 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
             ingredients: ingredients,
             instructions: instructions,
             imageUrl: imageUrl,
+            isPublic: _isPublic,
           );
         }
       } else {
@@ -112,6 +116,7 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
           ingredients: ingredients,
           instructions: instructions,
           imageUrl: imageUrl,
+          isPublic: _isPublic,
         );
         await _updateMatchingLocalCopy(
           publicRecipe,
@@ -160,6 +165,7 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
       instructions: instructions,
       imagePath: imageChanged ? _imagePath : null,
       imageUrl: imageUrl,
+      isPublic: _isPublic,
     );
   }
 
@@ -211,6 +217,20 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
                   : null,
             ),
             const SizedBox(height: 16),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              value: _isPublic,
+              onChanged: _isSaving
+                  ? null
+                  : (value) => setState(() => _isPublic = value),
+              title: const Text('Publish to community'),
+              subtitle: Text(
+                _isPublic
+                    ? 'Other users can see this recipe.'
+                    : 'This recipe will be private in My recipes.',
+              ),
+            ),
+            const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _isSaving ? null : _pickImage,
               icon: const Icon(Icons.image_outlined),

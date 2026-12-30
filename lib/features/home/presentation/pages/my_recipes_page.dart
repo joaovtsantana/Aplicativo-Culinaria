@@ -49,6 +49,15 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
     try {
       final publicRecipes = await _publicRepository.getAll();
       for (final recipe in recipes) {
+        if (!recipe.isPublic) {
+          if (recipe.publicRecipeId != null) {
+            await _publicRepository.setVisibility(
+              recipeId: recipe.publicRecipeId!,
+              isPublic: false,
+            );
+          }
+          continue;
+        }
         if (recipe.publicRecipeId != null) {
           await _publicRepository.update(
             recipeId: recipe.publicRecipeId!,
@@ -57,6 +66,7 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
             ingredients: recipe.ingredients,
             instructions: recipe.instructions,
             imageUrl: recipe.imageUrl,
+            isPublic: true,
           );
           continue;
         }
@@ -222,7 +232,11 @@ class _UserRecipeCard extends StatelessWidget {
       child: ExpansionTile(
         leading: const CircleAvatar(child: Icon(Icons.restaurant_menu)),
         title: Text(recipe.title),
-        subtitle: const Text('Tap to view ingredients and preparation'),
+        subtitle: Text(
+          recipe.isPublic
+              ? 'Public recipe · tap to view ingredients and preparation'
+              : 'Private recipe · tap to view ingredients and preparation',
+        ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

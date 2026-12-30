@@ -10,6 +10,7 @@ class UserRecipeRepository {
     required String ingredients,
     required String instructions,
     String? imagePath,
+    bool isPublic = true,
   }) async {
     final db = await LocalDatabase.instance.database;
     final id = await db.insert('user_recipes', {
@@ -18,6 +19,7 @@ class UserRecipeRepository {
       'ingredients': ingredients.trim(),
       'instructions': instructions.trim(),
       'image_path': imagePath,
+      'is_public': isPublic ? 1 : 0,
       'created_at': DateTime.now().toIso8601String(),
     });
     return UserRecipe(
@@ -27,6 +29,7 @@ class UserRecipeRepository {
       instructions: instructions.trim(),
       createdAt: DateTime.now(),
       imagePath: imagePath,
+      isPublic: isPublic,
     );
   }
 
@@ -45,6 +48,7 @@ class UserRecipeRepository {
             publicRecipeId: row['public_recipe_id'] as String?,
             imagePath: row['image_path'] as String?,
             imageUrl: row['image_url'] as String? ?? '',
+            isPublic: (row['is_public'] as int? ?? 1) == 1,
             title: row['title'] as String,
             ingredients: row['ingredients'] as String,
             instructions: row['instructions'] as String,
@@ -73,6 +77,7 @@ class UserRecipeRepository {
     required String instructions,
     String? imagePath,
     String? imageUrl,
+    bool? isPublic,
   }) async {
     final db = await LocalDatabase.instance.database;
     await db.update(
@@ -83,6 +88,7 @@ class UserRecipeRepository {
         'instructions': instructions.trim(),
         if (imagePath != null) 'image_path': imagePath,
         if (imageUrl != null) 'image_url': imageUrl,
+        if (isPublic != null) 'is_public': isPublic ? 1 : 0,
       },
       where:
           'user_id = ? AND title = ? AND ingredients = ? AND instructions = ?',
@@ -98,6 +104,7 @@ class UserRecipeRepository {
     required String instructions,
     String? imagePath,
     String? imageUrl,
+    bool? isPublic,
   }) async {
     final db = await LocalDatabase.instance.database;
     await db.update(
@@ -108,6 +115,7 @@ class UserRecipeRepository {
         'instructions': instructions.trim(),
         if (imagePath != null) 'image_path': imagePath,
         if (imageUrl != null) 'image_url': imageUrl,
+        if (isPublic != null) 'is_public': isPublic ? 1 : 0,
       },
       where: 'id = ? AND user_id = ?',
       whereArgs: [recipeId, userId],

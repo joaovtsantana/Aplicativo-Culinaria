@@ -85,6 +85,7 @@ class PublicRecipeRepository {
     required String ingredients,
     required String instructions,
     String? imageUrl,
+    bool? isPublic,
   }) async {
     final response = await _client.patch(
       _endpoint.replace(queryParameters: {'id': 'eq.$recipeId'}),
@@ -97,11 +98,28 @@ class PublicRecipeRepository {
         'ingredients': ingredients.trim(),
         'instructions': instructions.trim(),
         if (imageUrl != null) 'image_url': imageUrl,
+        if (isPublic != null) 'is_public': isPublic,
       }),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw PublicRecipeException(
         'Unable to update recipe (${response.statusCode}): ${response.body}',
+      );
+    }
+  }
+
+  Future<void> setVisibility({
+    required String recipeId,
+    required bool isPublic,
+  }) async {
+    final response = await _client.patch(
+      _endpoint.replace(queryParameters: {'id': 'eq.$recipeId'}),
+      headers: {..._headers, 'Prefer': 'return=minimal'},
+      body: jsonEncode({'is_public': isPublic}),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw PublicRecipeException(
+        'Unable to change recipe visibility (${response.statusCode}): ${response.body}',
       );
     }
   }
