@@ -2,13 +2,23 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:http/http.dart' as http;
 import 'package:sqflite/sqflite.dart';
 
+import '../core/config/app_config.dart';
 import '../database/local_database.dart';
 import '../models/app_user.dart';
 
 class AuthRepository {
   const AuthRepository();
+
+  Map<String, String> get _headers => {
+    'apikey': AppConfig.supabasePublishableKey,
+    'Content-Type': 'application/json',
+  };
+
+  Uri _authEndpoint(String path) =>
+      Uri.parse('${AppConfig.supabaseUrl}/auth/v1/$path');
 
   Future<AppUser> register({
     required String name,
@@ -17,44 +27,37 @@ class AuthRepository {
     required String password,
     bool rememberMe = true,
   }) async {
-    final db = await LocalDatabase.instance.database;
     final normalizedEmail = email.trim().toLowerCase();
     final normalizedUsername = username.trim().toLowerCase();
-    final existingUsername = await db.query(
-      'users',
-      where: 'username = ?',
-      whereArgs: [normalizedUsername],
-      limit: 1,
+    final response = await http.post(
+      _authEndpoint('signup'),
+      headers: _headers,
+      body: jsonEncode({
+        'email': normalizedEmail,
+        'password': password,
+        'data': {'name': name.trim(), 'username': normalizedUsername},
+      }),
     );
-    if (existingUsername.isNotEmpty) {
-      throw const AuthException('This username is already in use.');
+    _ensureSuccess(response);
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final accessToken = data['access_token'] as String?;
+    if (accessToken == null || accessToken.isEmpty) {
+      throw const AuthException(
+        'Account created, but email confirmation is required before signing in.',
+      );
     }
-    final existing = await db.query(
-      'users',
-      where: 'email = ?',
-      whereArgs: [normalizedEmail],
-      limit: 1,
-    );
-    if (existing.isNotEmpty) {
-      throw const AuthException('An account with this email already exists.');
-    }
-
-    final id = await db.insert('users', {
-      'name': name.trim(),
-      'email': normalizedEmail,
-      'username': normalizedUsername,
-      'password_hash': _hashPassword(password),
-      'created_at': DateTime.now().toIso8601String(),
-    });
-
-    final user = AppUser(
-      id: id,
+    final user = await _saveLocalUser(
       name: name.trim(),
-      email: normalizedEmail,
       username: normalizedUsername,
+      email: normalizedEmail,
+      password: password,
     );
     if (rememberMe) {
-      await _saveSession(user: user, passwordHash: _hashPassword(password));
+      await _saveSession(
+        user: user,
+        accessToken: accessToken,
+        refreshToken: data['refresh_token'] as String?,
+      );
     } else {
       await clearRememberedUser();
     }
@@ -66,21 +69,34 @@ class AuthRepository {
     required String password,
     bool rememberMe = true,
   }) async {
-    final db = await LocalDatabase.instance.database;
-    final rows = await db.query(
-      'users',
-      where: 'email = ? AND password_hash = ?',
-      whereArgs: [email.trim().toLowerCase(), _hashPassword(password)],
-      limit: 1,
+    final normalizedEmail = email.trim().toLowerCase();
+    final response = await http.post(
+      _authEndpoint('token?grant_type=password'),
+      headers: _headers,
+      body: jsonEncode({'email': normalizedEmail, 'password': password}),
     );
-    if (rows.isEmpty) {
-      throw const AuthException('Invalid email or password.');
-    }
-    final user = AppUser.fromDatabase(rows.first);
+    _ensureSuccess(response);
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final authUser = data['user'] as Map<String, dynamic>? ?? const {};
+    final metadata =
+        authUser['user_metadata'] as Map<String, dynamic>? ?? const {};
+    final local = await _findLocalUser(normalizedEmail);
+    final name = metadata['name'] as String? ?? local?.name ?? 'Recipe user';
+    final username =
+        metadata['username'] as String? ??
+        local?.username ??
+        generateUsername(name);
+    final user = await _saveLocalUser(
+      name: name,
+      username: username,
+      email: normalizedEmail,
+      password: password,
+    );
     if (rememberMe) {
       await _saveSession(
         user: user,
-        passwordHash: rows.first['password_hash'] as String,
+        accessToken: data['access_token'] as String,
+        refreshToken: data['refresh_token'] as String?,
       );
     } else {
       await clearRememberedUser();
@@ -90,24 +106,55 @@ class AuthRepository {
 
   Future<AppUser?> getRememberedUser() async {
     final db = await LocalDatabase.instance.database;
-    final rows = await db.rawQuery('''
-      SELECT users.*
-      FROM auth_session
-      INNER JOIN users ON users.id = auth_session.user_id
-      WHERE auth_session.id = 1
-      AND users.email = auth_session.email
-      AND users.password_hash = auth_session.password_hash
-      LIMIT 1
-    ''');
-    if (rows.isEmpty) {
+    final rows = await db.query(
+      'auth_session',
+      where: 'id = ?',
+      whereArgs: [1],
+      limit: 1,
+    );
+    if (rows.isEmpty || rows.first['access_token'] == null) return null;
+    final accessToken = rows.first['access_token'] as String;
+    final response = await http.get(
+      _authEndpoint('user'),
+      headers: {..._headers, 'Authorization': 'Bearer $accessToken'},
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
       await clearRememberedUser();
       return null;
     }
-    return AppUser.fromDatabase(rows.first);
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final metadata = data['user_metadata'] as Map<String, dynamic>? ?? const {};
+    final email = data['email'] as String;
+    final local = await _findLocalUser(email);
+    final name = metadata['name'] as String? ?? local?.name ?? 'Recipe user';
+    final username =
+        metadata['username'] as String? ??
+        local?.username ??
+        generateUsername(name);
+    return _saveLocalUser(
+      name: name,
+      username: username,
+      email: email,
+      password: '',
+    );
   }
 
   Future<void> clearRememberedUser() async {
     final db = await LocalDatabase.instance.database;
+    final rows = await db.query(
+      'auth_session',
+      columns: ['access_token'],
+      where: 'id = ?',
+      whereArgs: [1],
+      limit: 1,
+    );
+    final token = rows.isEmpty ? null : rows.first['access_token'] as String?;
+    if (token != null && token.isNotEmpty) {
+      await http.post(
+        _authEndpoint('logout'),
+        headers: {..._headers, 'Authorization': 'Bearer $token'},
+      );
+    }
     await db.delete('auth_session', where: 'id = ?', whereArgs: [1]);
   }
 
@@ -116,29 +163,26 @@ class AuthRepository {
     required String currentPassword,
     required String newPassword,
   }) async {
-    final db = await LocalDatabase.instance.database;
-    final matchingUser = await db.query(
-      'users',
-      columns: ['id'],
-      where: 'id = ? AND password_hash = ?',
-      whereArgs: [userId, _hashPassword(currentPassword)],
-      limit: 1,
+    final user = await _findLocalUserById(userId);
+    if (user == null) throw const AuthException('User not found.');
+    final loginResponse = await http.post(
+      _authEndpoint('token?grant_type=password'),
+      headers: _headers,
+      body: jsonEncode({'email': user.email, 'password': currentPassword}),
     );
-    if (matchingUser.isEmpty) {
-      throw const AuthException('Current password is incorrect.');
-    }
-
-    await db.update(
-      'users',
-      {'password_hash': _hashPassword(newPassword)},
-      where: 'id = ?',
-      whereArgs: [userId],
+    _ensureSuccess(loginResponse);
+    final loginData = jsonDecode(loginResponse.body) as Map<String, dynamic>;
+    final token = loginData['access_token'] as String;
+    final response = await http.put(
+      _authEndpoint('user'),
+      headers: {..._headers, 'Authorization': 'Bearer $token'},
+      body: jsonEncode({'password': newPassword}),
     );
-    await db.update(
-      'auth_session',
-      {'password_hash': _hashPassword(newPassword)},
-      where: 'id = ? AND user_id = ?',
-      whereArgs: [1, userId],
+    _ensureSuccess(response);
+    await _saveSession(
+      user: user,
+      accessToken: token,
+      refreshToken: loginData['refresh_token'] as String?,
     );
   }
 
@@ -155,17 +199,87 @@ class AuthRepository {
     );
   }
 
+  Future<AppUser?> _findLocalUser(String email) async {
+    final db = await LocalDatabase.instance.database;
+    final rows = await db.query(
+      'users',
+      where: 'email = ?',
+      whereArgs: [email],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : AppUser.fromDatabase(rows.first);
+  }
+
+  Future<AppUser?> _findLocalUserById(int id) async {
+    final db = await LocalDatabase.instance.database;
+    final rows = await db.query(
+      'users',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : AppUser.fromDatabase(rows.first);
+  }
+
+  Future<AppUser> _saveLocalUser({
+    required String name,
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    final db = await LocalDatabase.instance.database;
+    final existing = await _findLocalUser(email);
+    final values = {
+      'name': name,
+      'email': email,
+      'username': username,
+      'password_hash': _hashPassword(password),
+    };
+    int id;
+    if (existing == null) {
+      id = await db.insert('users', {
+        ...values,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+    } else {
+      id = existing.id;
+      await db.update('users', values, where: 'id = ?', whereArgs: [id]);
+    }
+    final row = await db.query(
+      'users',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return AppUser.fromDatabase(row.first);
+  }
+
   Future<void> _saveSession({
     required AppUser user,
-    required String passwordHash,
+    required String accessToken,
+    String? refreshToken,
   }) async {
     final db = await LocalDatabase.instance.database;
     await db.insert('auth_session', {
       'id': 1,
       'user_id': user.id,
       'email': user.email,
-      'password_hash': passwordHash,
+      'password_hash': _hashPassword('supabase-auth'),
+      'access_token': accessToken,
+      'refresh_token': refreshToken,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  void _ensureSuccess(http.Response response) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final body = jsonDecode(response.body);
+      final message = body is Map<String, dynamic>
+          ? (body['msg'] ?? body['message'] ?? body['error_description'])
+          : null;
+      throw AuthException(
+        message?.toString() ?? 'Supabase Auth error (${response.statusCode}).',
+      );
+    }
   }
 
   String _hashPassword(String password) {
