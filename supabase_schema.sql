@@ -76,6 +76,19 @@ grant usage, select on sequence public.public_recipes_id_seq to anon, authentica
 do $$
 begin
   if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'public_recipes'
+  ) then
+    alter publication supabase_realtime add table public.public_recipes;
+  end if;
+end $$;
+
+do $$
+begin
+  if not exists (
     select 1 from pg_policies
     where schemaname = 'public'
       and tablename = 'public_recipes'

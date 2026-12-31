@@ -74,6 +74,7 @@ Aplicativo Flutter para buscar receitas, criar uma conta local, salvar receitas 
 - Busca local de receitas da comunidade pelo nome.
 - Publicação online usando a API REST do Supabase.
 - Leitura pública das receitas marcadas como públicas.
+- Atualização em tempo real da comunidade usando Supabase Realtime.
 - Salvamento local das receitas da comunidade para consultar depois.
 - Tela de receitas comunitárias salvas.
 - Avaliação das receitas com notas de 1 a 5 estrelas.

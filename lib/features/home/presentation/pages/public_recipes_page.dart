@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../models/app_user.dart';
 import '../../../../models/public_recipe.dart';
@@ -29,6 +30,7 @@ class _PublicRecipesPageState extends State<PublicRecipesPage>
   final _userFilterController = TextEditingController();
   final _profileRepository = ProfileRepository();
   late final TabController _tabController;
+  late final RealtimeChannel _realtimeChannel;
   var _recipes = const <PublicRecipe>[];
   var _profiles = const <PublicProfile>[];
   var _isLoading = true;
@@ -42,6 +44,7 @@ class _PublicRecipesPageState extends State<PublicRecipesPage>
       if (mounted) setState(() {});
     });
     _loadRecipes();
+    _subscribeToRecipeChanges();
   }
 
   List<PublicRecipe> get _filteredRecipes {
@@ -62,7 +65,40 @@ class _PublicRecipesPageState extends State<PublicRecipesPage>
     _filterController.dispose();
     _userFilterController.dispose();
     _tabController.dispose();
+    Supabase.instance.client.removeChannel(_realtimeChannel);
     super.dispose();
+  }
+
+  void _subscribeToRecipeChanges() {
+    _realtimeChannel = Supabase.instance.client
+        .channel('public-recipes-realtime')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'public_recipes',
+          callback: _handleRecipeChange,
+        )
+        .subscribe();
+  }
+
+  void _handleRecipeChange(PostgresChangePayload payload) {
+    if (!mounted) return;
+    final oldRecord = payload.oldRecord;
+    final newRecord = payload.newRecord;
+    setState(() {
+      if (payload.eventType == PostgresChangeEvent.delete) {
+        final deletedId = oldRecord['id']?.toString();
+        _recipes = _recipes.where((recipe) => recipe.id != deletedId).toList();
+        return;
+      }
+
+      final isPublic = newRecord['is_public'] == true;
+      final recipeId = newRecord['id']?.toString();
+      _recipes = _recipes.where((recipe) => recipe.id != recipeId).toList();
+      if (isPublic) {
+        _recipes = [PublicRecipe.fromJson(newRecord), ..._recipes];
+      }
+    });
   }
 
   Future<void> _loadRecipes() async {
