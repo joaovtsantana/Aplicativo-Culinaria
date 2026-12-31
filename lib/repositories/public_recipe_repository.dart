@@ -15,7 +15,6 @@ class PublicRecipeRepository {
 
   Map<String, String> get _headers => {
     'apikey': AppConfig.supabasePublishableKey,
-    'Authorization': 'Bearer ${AppConfig.supabasePublishableKey}',
     'Content-Type': 'application/json',
   };
 
@@ -110,12 +109,17 @@ class PublicRecipeRepository {
 
   Future<void> setVisibility({
     required String recipeId,
+    required AppUser author,
     required bool isPublic,
   }) async {
-    final response = await _client.patch(
-      _endpoint.replace(queryParameters: {'id': 'eq.$recipeId'}),
+    final response = await _client.post(
+      Uri.parse('${AppConfig.supabaseUrl}/rest/v1/rpc/set_recipe_visibility'),
       headers: {..._headers, 'Prefer': 'return=minimal'},
-      body: jsonEncode({'is_public': isPublic}),
+      body: jsonEncode({
+        'recipe_id': int.parse(recipeId),
+        'author_email': author.email,
+        'make_public': isPublic,
+      }),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw PublicRecipeException(

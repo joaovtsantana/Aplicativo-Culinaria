@@ -53,6 +53,7 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
           if (recipe.publicRecipeId != null) {
             await _publicRepository.setVisibility(
               recipeId: recipe.publicRecipeId!,
+              author: widget.user,
               isPublic: false,
             );
           }
@@ -66,6 +67,10 @@ class _MyRecipesPageState extends State<MyRecipesPage> {
             ingredients: recipe.ingredients,
             instructions: recipe.instructions,
             imageUrl: recipe.imageUrl,
+          );
+          await _publicRepository.setVisibility(
+            recipeId: recipe.publicRecipeId!,
+            author: widget.user,
             isPublic: true,
           );
           continue;

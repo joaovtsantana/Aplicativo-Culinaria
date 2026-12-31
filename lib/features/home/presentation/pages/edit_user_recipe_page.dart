@@ -105,8 +105,14 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
             ingredients: ingredients,
             instructions: instructions,
             imageUrl: imageUrl,
-            isPublic: _isPublic,
           );
+          if (localRecipe.isPublic != _isPublic) {
+            await _publicRepository.setVisibility(
+              recipeId: localRecipe.publicRecipeId!,
+              author: widget.user,
+              isPublic: _isPublic,
+            );
+          }
         }
       } else {
         await _publicRepository.update(
@@ -116,6 +122,10 @@ class _EditUserRecipePageState extends State<EditUserRecipePage> {
           ingredients: ingredients,
           instructions: instructions,
           imageUrl: imageUrl,
+        );
+        await _publicRepository.setVisibility(
+          recipeId: publicRecipe.id,
+          author: widget.user,
           isPublic: _isPublic,
         );
         await _updateMatchingLocalCopy(
