@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../../../repositories/recipe_repository.dart';
+import '../../../../repositories/auth_repository.dart';
 import '../../../../services/spoonacular_service.dart';
 import '../../../../models/recipe.dart';
 import '../../../../models/app_user.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
+import '../../../auth/presentation/pages/auth_page.dart';
 import '../../../../repositories/profile_repository.dart';
 import 'create_recipe_page.dart';
 import 'my_recipes_page.dart';
@@ -106,67 +110,154 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: Builder(
+          builder: (context) => IconButton(
+            tooltip: 'Open menu',
+            icon: const Icon(Icons.menu),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
         title: const Text('Search recipes'),
-        actions: [
-          IconButton(
-            tooltip: 'Saved recipes',
-            icon: const Icon(Icons.bookmarks_outlined),
-            onPressed: widget.user == null
-                ? null
-                : () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => SavedRecipesPage(user: widget.user!),
+      ),
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    DrawerHeader(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primaryContainer,
                       ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (widget.user == null)
+                            const CircleAvatar(
+                              radius: 28,
+                              child: Icon(Icons.restaurant_menu, size: 30),
+                            )
+                          else
+                            CircleAvatar(
+                              radius: 28,
+                              child: widget.user!.profileImagePath == null
+                                  ? const Icon(Icons.person, size: 30)
+                                  : ClipOval(
+                                      child: Image.file(
+                                        File(widget.user!.profileImagePath!),
+                                        width: 56,
+                                        height: 56,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(Icons.person, size: 30),
+                                      ),
+                                    ),
+                            ),
+                          const SizedBox(height: 12),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 150),
+                            child: Text(
+                              widget.user == null
+                                  ? 'Recipe Finder'
+                                  : widget.user!.username,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodyLarge,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.account_circle_outlined),
+                      title: const Text('My profile'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ProfilePage(user: widget.user),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    if (widget.user != null)
+                      ListTile(
+                        leading: const Icon(Icons.bookmarks_outlined),
+                        title: const Text('Saved recipes'),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  SavedRecipesPage(user: widget.user!),
+                            ),
+                          );
+                        },
+                      ),
+                    if (widget.user != null)
+                      ListTile(
+                        leading: const Icon(Icons.menu_book_outlined),
+                        title: const Text('My recipes'),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => MyRecipesPage(user: widget.user!),
+                            ),
+                          );
+                        },
+                      ),
+                    ListTile(
+                      leading: const Icon(Icons.public),
+                      title: const Text('Community recipes'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                PublicRecipesPage(user: widget.user),
+                          ),
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.timer_outlined),
+                      title: const Text('Kitchen timer'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const KitchenTimerPage(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.user != null)
+                ListTile(
+                  leading: Icon(
+                    Icons.logout,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  title: const Text('Log out'),
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    await const AuthRepository().clearRememberedUser();
+                    if (!mounted) return;
+                    Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const AuthPage()),
+                      (_) => false,
                     );
                   },
-          ),
-          IconButton(
-            tooltip: 'My recipes',
-            icon: const Icon(Icons.menu_book_outlined),
-            onPressed: widget.user == null
-                ? null
-                : () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => MyRecipesPage(user: widget.user!),
-                      ),
-                    );
-                  },
-          ),
-          IconButton(
-            tooltip: 'Community recipes',
-            icon: const Icon(Icons.public),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => PublicRecipesPage(user: widget.user),
                 ),
-              );
-            },
+            ],
           ),
-          IconButton(
-            tooltip: 'Kitchen timer',
-            icon: const Icon(Icons.timer_outlined),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const KitchenTimerPage()),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'My profile',
-            icon: const Icon(Icons.account_circle_outlined),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => ProfilePage(user: widget.user),
-                ),
-              );
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
