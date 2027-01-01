@@ -11,6 +11,7 @@ import 'my_recipes_page.dart';
 import 'public_recipes_page.dart';
 import 'recipe_detail_page.dart';
 import 'saved_recipes_page.dart';
+import 'kitchen_timer_page.dart';
 import '../widgets/recipe_card.dart';
 
 class HomePage extends StatefulWidget {
@@ -141,6 +142,15 @@ class _HomePageState extends State<HomePage> {
                 MaterialPageRoute(
                   builder: (_) => PublicRecipesPage(user: widget.user),
                 ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Kitchen timer',
+            icon: const Icon(Icons.timer_outlined),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const KitchenTimerPage()),
               );
             },
           ),
