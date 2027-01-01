@@ -136,22 +136,22 @@ class _HomePageState extends State<HomePage> {
                         children: [
                           if (widget.user == null)
                             const CircleAvatar(
-                              radius: 28,
-                              child: Icon(Icons.restaurant_menu, size: 30),
+                              radius: 36,
+                              child: Icon(Icons.restaurant_menu, size: 38),
                             )
                           else
                             CircleAvatar(
-                              radius: 28,
+                              radius: 36,
                               child: widget.user!.profileImagePath == null
-                                  ? const Icon(Icons.person, size: 30)
+                                  ? const Icon(Icons.person, size: 38)
                                   : ClipOval(
                                       child: Image.file(
                                         File(widget.user!.profileImagePath!),
-                                        width: 56,
-                                        height: 56,
+                                        width: 72,
+                                        height: 72,
                                         fit: BoxFit.cover,
                                         errorBuilder: (_, __, ___) =>
-                                            const Icon(Icons.person, size: 30),
+                                            const Icon(Icons.person, size: 38),
                                       ),
                                     ),
                             ),
